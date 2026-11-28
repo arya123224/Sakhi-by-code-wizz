@@ -1,0 +1,218 @@
+import React, { useState } from 'react';
+import { Heart, MessageCircle, Sparkles, Moon, Sun, Coffee, Smile, Send } from 'lucide-react';
+
+export const TherapistTab = () => {
+  const [messages, setMessages] = useState([
+    {
+      type: 'therapist',
+      text: "Hello! I'm Dr. Maya, your AI wellness companion. I'm here to listen and support you. How are you feeling today?",
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    }
+  ]);
+  const [input, setInput] = useState('');
+  const [mood, setMood] = useState(null);
+
+  const moodOptions = [
+    { emoji: '😊', label: 'Happy', color: 'bg-yellow-100 hover:bg-yellow-200 border-yellow-300' },
+    { emoji: '😌', label: 'Calm', color: 'bg-blue-100 hover:bg-blue-200 border-blue-300' },
+    { emoji: '😔', label: 'Sad', color: 'bg-gray-100 hover:bg-gray-200 border-gray-300' },
+    { emoji: '😰', label: 'Anxious', color: 'bg-purple-100 hover:bg-purple-200 border-purple-300' },
+    { emoji: '😤', label: 'Frustrated', color: 'bg-red-100 hover:bg-red-200 border-red-300' },
+    { emoji: '🥱', label: 'Tired', color: 'bg-indigo-100 hover:bg-indigo-200 border-indigo-300' },
+  ];
+
+  const supportResources = [
+    {
+      title: 'Breathing Exercise',
+      description: '5-minute guided breathing',
+      icon: '🫁',
+      color: 'from-blue-500 to-cyan-500'
+    },
+    {
+      title: 'Meditation',
+      description: 'Calm your mind',
+      icon: '🧘‍♀️',
+      color: 'from-purple-500 to-pink-500'
+    },
+    {
+      title: 'Journaling',
+      description: 'Write your thoughts',
+      icon: '📝',
+      color: 'from-orange-500 to-red-500'
+    },
+    {
+      title: 'Sleep Tips',
+      description: 'Better rest tonight',
+      icon: '💤',
+      color: 'from-indigo-500 to-purple-500'
+    },
+  ];
+
+  const handleSend = () => {
+    if (!input.trim()) return;
+
+    const userMessage = {
+      type: 'user',
+      text: input,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+
+    setMessages([...messages, userMessage]);
+    setInput('');
+
+    // Simulate AI response
+    setTimeout(() => {
+      const responses = [
+        "Thank you for sharing that with me. It takes courage to express your feelings. Can you tell me more about what's on your mind?",
+        "I hear you, and your feelings are completely valid. Remember, it's okay to not be okay sometimes. What would help you feel better right now?",
+        "That sounds challenging. You're taking an important step by talking about it. Have you tried any self-care activities that usually help you?",
+        "I'm here for you. It's important to acknowledge how you're feeling. Would you like to explore some coping strategies together?",
+      ];
+      
+      const aiMessage = {
+        type: 'therapist',
+        text: responses[Math.floor(Math.random() * responses.length)],
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      
+      setMessages(prev => [...prev, aiMessage]);
+    }, 1000);
+  };
+
+  const handleMoodSelect = (selectedMood) => {
+    setMood(selectedMood);
+    const moodMessage = {
+      type: 'user',
+      text: `I'm feeling ${selectedMood.label.toLowerCase()} ${selectedMood.emoji}`,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    setMessages([...messages, moodMessage]);
+
+    setTimeout(() => {
+      const moodResponses = {
+        'Happy': "That's wonderful! I'm so glad you're feeling happy. What's bringing you joy today?",
+        'Calm': "It's beautiful that you're feeling calm. This is a great time to practice mindfulness.",
+        'Sad': "I'm sorry you're feeling sad. It's okay to feel this way. Would you like to talk about what's troubling you?",
+        'Anxious': "Anxiety can be overwhelming. Let's take a moment together. Try taking three deep breaths with me.",
+        'Frustrated': "Frustration is a valid emotion. Let's work through this together. What's causing these feelings?",
+        'Tired': "Rest is so important. Have you been taking care of yourself? Let's talk about your sleep and self-care."
+      };
+
+      const aiMessage = {
+        type: 'therapist',
+        text: moodResponses[selectedMood.label] || "Thank you for sharing how you're feeling.",
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      setMessages(prev => [...prev, aiMessage]);
+    }, 1000);
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="text-center space-y-2">
+        <div className="flex items-center justify-center gap-2 text-purple-600">
+          <Heart className="w-6 h-6" />
+          <h2 className="text-2xl font-bold">Dr. Maya AI - Your Wellness Companion</h2>
+        </div>
+        <p className="text-gray-600">A safe, confidential space for your mental wellbeing</p>
+      </div>
+
+      {/* Mood Check-in */}
+      {!mood && (
+        <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-3xl p-6 border border-purple-200">
+          <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-purple-600" />
+            How are you feeling right now?
+          </h3>
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+            {moodOptions.map((moodOpt, index) => (
+              <button
+                key={index}
+                onClick={() => handleMoodSelect(moodOpt)}
+                className={`${moodOpt.color} border-2 rounded-2xl p-4 text-center transition-all hover:scale-105`}
+              >
+                <div className="text-3xl mb-1">{moodOpt.emoji}</div>
+                <div className="text-xs font-medium text-gray-700">{moodOpt.label}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Chat Interface */}
+      <div className="bg-white rounded-3xl shadow-lg border border-gray-200 overflow-hidden">
+        {/* Chat Messages */}
+        <div className="h-96 overflow-y-auto p-6 space-y-4">
+          {messages.map((message, index) => (
+            <div
+              key={index}
+              className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}
+            >
+              <div className={`max-w-md ${message.type === 'user' ? 'order-2' : 'order-1'}`}>
+                <div
+                  className={`rounded-2xl px-4 py-3 ${
+                    message.type === 'user'
+                      ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white'
+                      : 'bg-gray-100 text-gray-900'
+                  }`}
+                >
+                  <p className="text-sm leading-relaxed">{message.text}</p>
+                </div>
+                <p className="text-xs text-gray-500 mt-1 px-2">{message.time}</p>
+              </div>
+              {message.type === 'therapist' && (
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white font-bold mr-2 order-0 flex-shrink-0">
+                  M
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Input Area */}
+        <div className="border-t border-gray-200 p-4 bg-gray-50">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+              placeholder="Share your thoughts..."
+              className="flex-1 px-4 py-3 rounded-full border-2 border-gray-300 focus:border-purple-500 focus:outline-none text-sm"
+            />
+            <button
+              onClick={handleSend}
+              disabled={!input.trim()}
+              className="bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full p-3 hover:scale-105 transition-all disabled:opacity-50 disabled:scale-100"
+            >
+              <Send className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Wellness Resources */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {supportResources.map((resource, index) => (
+          <button
+            key={index}
+            className="bg-white rounded-2xl p-4 shadow-md hover:shadow-xl transition-all hover:scale-105 text-center group"
+          >
+            <div className="text-4xl mb-2">{resource.icon}</div>
+            <h4 className="font-bold text-gray-900 text-sm mb-1">{resource.title}</h4>
+            <p className="text-xs text-gray-600">{resource.description}</p>
+          </button>
+        ))}
+      </div>
+
+      {/* Disclaimer */}
+      <div className="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 text-center">
+        <p className="text-xs text-blue-900">
+          <strong>Note:</strong> Dr. Maya provides supportive guidance but is not a replacement for professional mental health care. 
+          If you're experiencing a crisis, please contact emergency services or a mental health professional.
+        </p>
+      </div>
+    </div>
+  );
+};

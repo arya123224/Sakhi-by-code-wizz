@@ -1,0 +1,90 @@
+# Sakhi Full-Stack Application Requirements
+# ==========================================
+
+## System Requirements
+# --------------------
+Node.js >= 20.0.0
+npm >= 10.0.0
+
+## Backend Dependencies (auto-installed via npm)
+# ----------------------------------------------
+@google/genai@^2.19.0          # Google Gemini AI SDK
+@prisma/client@^6.19.0         # Database ORM
+argon2@^0.44.0                 # Password hashing
+cookie-parser@^1.4.7           # Cookie parsing middleware
+cors@^2.8.5                    # Cross-origin resource sharing
+dotenv@^16.6.1                 # Environment variable management
+express@^4.21.2                # Web framework
+express-rate-limit@^7.5.1      # API rate limiting
+helmet@^8.1.0                  # Security middleware
+zod@^4.1.12                    # Schema validation
+
+## Frontend Dependencies (auto-installed via npm)
+# -----------------------------------------------
+react@^19.0.1                  # UI library
+react-dom@^19.0.1              # React DOM renderer
+vite@^8.3.0                    # Build tool and dev server
+@vitejs/plugin-react@^6.1.1    # Vite React plugin
+tailwindcss@^4.3.5             # CSS framework
+three@^0.187.0                 # 3D graphics library
+@react-three/fiber@^9.1.2      # React renderer for Three.js
+@react-three/drei@^10.0.8      # React Three Fiber helpers
+gsap@^3.15.1                   # Animation library
+zustand@^5.0.3                 # State management
+lucide-react@^0.546.0          # Icon library
+
+## Development Dependencies
+# -------------------------
+typescript@^5.9.3              # Type safety
+tsx@^4.20.6                    # TypeScript execution
+prisma@^6.19.0                 # Database toolkit CLI
+
+## Installation Instructions
+# ---------------------------
+
+### Automatic (Recommended):
+Run the unified launcher which handles all installations:
+  node sakhi-start.js
+
+### Manual Installation:
+
+1. Install Backend dependencies:
+   cd Backend
+   npm install
+
+2. Install Frontend dependencies:
+   cd Frontend
+   npm install
+
+3. Initialize Database:
+   cd Backend
+   npx prisma generate
+   npx prisma migrate deploy
+
+4. Start Backend:
+   cd Backend
+   npm run dev
+
+5. Start Frontend (in new terminal):
+   cd Frontend
+   npm run dev
+
+## Environment Setup
+# -------------------
+See .env.example for required environment variables
+
+## Database
+# ---------
+SQLite (file-based, no separate installation required)
+Database file: Backend/prisma/dev.db
+
+## Ports
+# ------
+Backend:  3001
+Frontend: 3000
+
+## Browser Compatibility
+# -----------------------
+Chrome/Edge >= 90
+Firefox >= 88
+Safari >= 14

@@ -1,0 +1,6 @@
+{
+  "name": "Sia — Personal Health & Wellbeing Companion",
+  "description": "A warm, privacy-first women's health and wellbeing companion for context-aware support, cycle and symptom logging, medical report explanations, and clinician visit preparation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

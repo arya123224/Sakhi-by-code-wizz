@@ -1,0 +1,24 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(3001),
+  APP_ORIGINS: z.string().default('http://localhost:3000'),
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  SESSION_COOKIE_NAME: z.string().default('sakhi_session'),
+  SESSION_TTL_DAYS: z.coerce.number().int().positive().default(14),
+  COOKIE_SECURE: z.string().default('false'),
+  GEMINI_API_KEY: z.string().optional().default(''),
+  GEMINI_MODEL: z.string().default('gemini-3.8-flash'),
+  DATA_ENCRYPTION_KEY: z.string().optional().default(''),
+  AWS_BEARER_TOKEN_BEDROCK: z.string().optional().default(''),
+});
+
+const parsed = schema.parse(process.env);
+
+export const env = {
+  ...parsed,
+  appOrigins: parsed.APP_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean),
+  cookieSecure: parsed.COOKIE_SECURE.toLowerCase() === 'true',
+};

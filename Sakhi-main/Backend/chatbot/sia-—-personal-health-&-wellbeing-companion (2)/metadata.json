@@ -1,0 +1,6 @@
+{
+  "name": "Sia — Personal Health & Wellbeing Companion",
+  "description": "A context-aware multi-persona AI companion for emotional support, safety advocacy, health and cycle tracking, medical report explanations, technical help, study guidance, and fitness coaching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

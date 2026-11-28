@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sakhi
+      POSTGRES_PASSWORD: sakhi_dev_password
+      POSTGRES_DB: sakhi
+    ports:
+      - "5432:5432"
+    volumes:
+      - sakhi-postgres-data:/var/lib/postgresql/data
+
+volumes:
+  sakhi-postgres-data:

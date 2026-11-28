@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Hybrid Chatbot Service - Dual Persona System (Sia & Dr. Maya)
  * - Dr. Maya: Powered by Groq LLM (high-speed, root-cause analysis)
  * - Sia: Powered by OpenRouter (fallback to OpenRouter if Groq unavailable)
@@ -27,7 +27,7 @@ export async function handleChatRequest(body: any): Promise<any> {
   }
 
   try {
-    console.log('[Chatbot] 🔵 Received message:', message.substring(0, 50));
+    console.log('[Chatbot] ðŸ”µ Received message:', message.substring(0, 50));
 
     // ============================================================================
     // STEP 1: FETCH REAL-TIME WEARABLE VITALS (if user_id available)
@@ -41,7 +41,7 @@ export async function handleChatRequest(body: any): Promise<any> {
 
     if (userId) {
       try {
-        console.log('[Chatbot] 🩺 Fetching wearable vitals for user:', userId);
+        console.log('[Chatbot] ðŸ©º Fetching wearable vitals for user:', userId);
         vitalSnapshot = await wearableHealthService.getLatest(userId);
         
         if (vitalSnapshot.connected && vitalSnapshot.metrics) {
@@ -58,16 +58,16 @@ export async function handleChatRequest(body: any): Promise<any> {
             clinicalAssessment
           );
           
-          console.log('[Chatbot] ✅ Vitals loaded | Risk:', clinicalAssessment.risk_level);
+          console.log('[Chatbot] âœ… Vitals loaded | Risk:', clinicalAssessment.risk_level);
         } else {
-          console.log('[Chatbot] ⚠️ No vitals available for user');
+          console.log('[Chatbot] âš ï¸ No vitals available for user');
         }
       } catch (error) {
-        console.error('[Chatbot] ⚠️ Failed to fetch vitals (non-critical):', error instanceof Error ? error.message : 'Unknown error');
+        console.error('[Chatbot] âš ï¸ Failed to fetch vitals (non-critical):', error instanceof Error ? error.message : 'Unknown error');
         // Continue without vitals - non-blocking failure
       }
     } else {
-      console.log('[Chatbot] ℹ️ No user_id provided - continuing without vitals');
+      console.log('[Chatbot] â„¹ï¸ No user_id provided - continuing without vitals');
     }
 
     // ============================================================================
@@ -84,7 +84,7 @@ export async function handleChatRequest(body: any): Promise<any> {
       ? MAYA_DOCTOR_SYSTEM_PROMPT 
       : SIA_WELLNESS_PROMPT;
 
-    console.log('[Chatbot] 🎭 Persona:', selectedPersona, '|', personaSelection.reason);
+    console.log('[Chatbot] ðŸŽ­ Persona:', selectedPersona, '|', personaSelection.reason);
 
     // ============================================================================
     // STEP 3: BUILD CONVERSATION CONTEXT
@@ -109,28 +109,28 @@ export async function handleChatRequest(body: any): Promise<any> {
     // ============================================================================
     // STEP 4: ROUTE TO APPROPRIATE LLM PROVIDER
     // ============================================================================
-    // Dr. Maya → Groq (high-speed, root-cause analysis)
-    // Sia → OpenRouter (fallback for general wellness)
+    // Dr. Maya â†’ Groq (high-speed, root-cause analysis)
+    // Sia â†’ OpenRouter (fallback for general wellness)
     
     try {
       let reply: string;
       let modelUsed: string;
 
       if (selectedPersona === 'maya' && groqService.isConfigured()) {
-        console.log('[Chatbot] 🚀 Routing to Groq for Dr. Maya...');
+        console.log('[Chatbot] ðŸš€ Routing to Groq for Dr. Maya...');
         
         try {
           reply = await groqService.chatCompletion(messages, {
-            temperature: 0.4, // Clinical precision + empathy balance
+            temperature: 0.7, // Natural, conversational responses with variation
             maxTokens: 2048,
             topP: 0.9,
           });
           
           modelUsed = 'Groq - ' + env.GROQ_MODEL;
-          console.log('[Chatbot] ✅ Groq response received | Length:', reply.length);
+          console.log('[Chatbot] âœ… Groq response received | Length:', reply.length);
           
         } catch (groqError) {
-          console.error('[Chatbot] ⚠️ Groq failed, falling back to OpenRouter:', groqError instanceof Error ? groqError.message : 'Unknown error');
+          console.error('[Chatbot] âš ï¸ Groq failed, falling back to OpenRouter:', groqError instanceof Error ? groqError.message : 'Unknown error');
           
           // Fallback to OpenRouter for Maya if Groq fails
           const openRouterReply = await callOpenRouter(messages, apiKey);
@@ -139,8 +139,8 @@ export async function handleChatRequest(body: any): Promise<any> {
         }
         
       } else {
-        // Sia persona or Groq not configured → use OpenRouter
-        console.log('[Chatbot] 🔷 Routing to OpenRouter for', selectedPersona, '...');
+        // Sia persona or Groq not configured â†’ use OpenRouter
+        console.log('[Chatbot] ðŸ”· Routing to OpenRouter for', selectedPersona, '...');
         
         const openRouterReply = await callOpenRouter(messages, apiKey);
         reply = openRouterReply.reply;
@@ -164,14 +164,14 @@ export async function handleChatRequest(body: any): Promise<any> {
       };
       
     } catch (llmError) {
-      // Both Groq and OpenRouter failed → return graceful fallback
-      console.error('[Chatbot] ❌ All LLM providers failed:', llmError instanceof Error ? llmError.message : 'Unknown error');
+      // Both Groq and OpenRouter failed â†’ return graceful fallback
+      console.error('[Chatbot] âŒ All LLM providers failed:', llmError instanceof Error ? llmError.message : 'Unknown error');
       return getFallbackResponse(selectedPersona, clinicalAssessment, vitalSnapshot);
     }
 
   } catch (error) {
     if (error instanceof AppError) throw error;
-    console.error('[Chatbot] ❌ Error:', error instanceof Error ? error.message : 'Unknown error');
+    console.error('[Chatbot] âŒ Error:', error instanceof Error ? error.message : 'Unknown error');
     console.error('[Chatbot] Error details:', error);
     throw new AppError(502, 'AI_PROVIDER_ERROR', 'The AI service could not be reached. Please try again.');
   }
@@ -210,7 +210,7 @@ async function callOpenRouter(
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      console.error('[OpenRouter] ❌ API error:', errorData);
+      console.error('[OpenRouter] âŒ API error:', errorData);
       throw new AppError(502, 'OPENROUTER_ERROR', `OpenRouter returned status ${response.status}`);
     }
 
@@ -221,7 +221,7 @@ async function callOpenRouter(
       throw new AppError(502, 'OPENROUTER_EMPTY', 'OpenRouter returned empty response');
     }
 
-    console.log('[OpenRouter] ✅ Success! Reply length:', reply.length);
+    console.log('[OpenRouter] âœ… Success! Reply length:', reply.length);
 
     return {
       reply,
@@ -257,14 +257,14 @@ function getFallbackResponse(
   let fallbackReply = '';
   
   if (isEmergency) {
-    fallbackReply = `🚨 **MEDICAL EMERGENCY DETECTED**
+    fallbackReply = `ðŸš¨ **MEDICAL EMERGENCY DETECTED**
 
 Based on your symptoms, this may require immediate medical attention.
 
 **Please take action NOW:**
-1️⃣ Call emergency services (911/112/108) or go to the nearest emergency room
-2️⃣ Do NOT drive yourself - get help from someone nearby
-3️⃣ Use the SAKHI SOS button to alert your emergency contacts
+1ï¸âƒ£ Call emergency services (911/112/108) or go to the nearest emergency room
+2ï¸âƒ£ Do NOT drive yourself - get help from someone nearby
+3ï¸âƒ£ Use the SAKHI SOS button to alert your emergency contacts
 
 I apologize that I'm temporarily unable to provide detailed guidance due to a technical issue, but your safety is the priority. Please seek immediate medical care.`;
   } else if (persona === 'maya') {
@@ -273,12 +273,12 @@ I apologize that I'm temporarily unable to provide detailed guidance due to a te
 However, I can share what I observed from your wearable data:
 ${assessment?.vitals_summary || 'No vitals available at the moment'}
 
-${assessment?.flags?.length > 0 ? '\n**Clinical observations:**\n' + assessment.flags.map((f: string) => `• ${f}`).join('\n') : ''}
+${assessment?.flags?.length > 0 ? '\n**Clinical observations:**\n' + assessment.flags.map((f: string) => `â€¢ ${f}`).join('\n') : ''}
 
 **What you should do:**
-• If this is a medical concern that needs immediate attention, please consult a healthcare provider
-• For non-urgent matters, you can try asking me again in a moment
-• You can also check your SAKHI Healthcare dashboard for your latest vitals
+â€¢ If this is a medical concern that needs immediate attention, please consult a healthcare provider
+â€¢ For non-urgent matters, you can try asking me again in a moment
+â€¢ You can also check your SAKHI Healthcare dashboard for your latest vitals
 
 I'll be back online shortly to provide full assistance.`;
   } else {
@@ -287,11 +287,11 @@ I'll be back online shortly to provide full assistance.`;
 Your message has been received, but I'm unable to process it fully at the moment. Please try again in a few moments.
 
 If this is an urgent health concern, please:
-• Consult a healthcare provider immediately
-• Use the SAKHI SOS feature if needed
-• Check your vitals in the Healthcare dashboard
+â€¢ Consult a healthcare provider immediately
+â€¢ Use the SAKHI SOS feature if needed
+â€¢ Check your vitals in the Healthcare dashboard
 
-Thank you for your patience! 🙏`;
+Thank you for your patience! ðŸ™`;
   }
   
   return {

@@ -11,6 +11,8 @@ export declare const env: {
     COOKIE_SECURE: string;
     GEMINI_API_KEY: string;
     GEMINI_MODEL: string;
+    OPENROUTER_API_KEY: string;
+    OPENROUTER_MODEL: string;
     DATA_ENCRYPTION_KEY: string;
     AWS_BEARER_TOKEN_BEDROCK: string;
 };

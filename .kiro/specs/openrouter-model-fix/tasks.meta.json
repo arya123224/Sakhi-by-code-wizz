@@ -1,0 +1,106 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration test": {
+      "status": "passed",
+      "failingExample": "Bug condition successfully detected. Test failed as expected on unfixed code with the following counterexamples:\n\n**Test 1: Basic Chat Request**\n- Input: { message: \"Hello\", history: [] }\n- Backend Status: HTTP 502\n- Error Code: AI_PROVIDER_ERROR\n- Error Message: \"OpenRouter API error: 404\"\n- Root Cause: OpenRouter model \"google/gemini-2.0-flash-exp:free\" no longer exists\n\n**Test 2: Health Domain Query**\n- Input: { message: \"What is a healthy diet?\", history: [] }\n- Backend Status: HTTP 502\n- Confirms bug affects all chat messages regardless of content\n\n**Test 3: Conversation with History**\n- Input: Message with 2-turn conversation history\n- Backend Status: HTTP 502\n- Confirms bug affects multi-turn conversations\n\nAll three test cases consistently returned HTTP 502 \"AI_PROVIDER_ERROR\" when attempting to use the invalid model \"google/gemini-2.0-flash-exp:free\". This confirms the bug exists and validates the root cause hypothesis from the bugfix specification.",
+      "lastRunTimestamp": 1795893315264
+    },
+    "3.3 Verify bug condition exploration test now passes": {
+      "status": "passed",
+      "lastRunTimestamp": 1795894791228
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration test": [
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795892738919
+      },
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795893355439
+      }
+    ],
+    "2. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795893361519
+      },
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894248132
+      }
+    ],
+    "3.1 Update environment variable to valid free model": [
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894254681
+      },
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894287692
+      }
+    ],
+    "3.2 Update default value in code for consistency": [
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894294092
+      },
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894357944
+      }
+    ],
+    "3.3 Verify bug condition exploration test now passes": [
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894364468
+      },
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894807440
+      }
+    ],
+    "3.4 Verify preservation tests still pass": [
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894814930
+      },
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894850624
+      }
+    ],
+    "3. Fix for OpenRouter invalid model configuration": [
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894850820
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "278946fd-57fb-430a-82c4-351d829a11ab",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795894856052
+      },
+      {
+        "executionId": "cc67183d-c222-4267-a1f8-1bd97a59799c",
+        "chatSessionId": "sess_aead7989-aeaf-4c9f-ae89-beea6d48f905",
+        "timestamp": 1795895274791
+      }
+    ]
+  }
+}

@@ -1,0 +1,118 @@
+# Implementation Plan
+
+- [x] 1. Write bug condition exploration test
+  - **Property 1: Bug Condition** - Invalid Model Returns HTTP 502 Error
+  - **CRITICAL**: This test MUST FAIL on unfixed code - failure confirms the bug exists
+  - **DO NOT attempt to fix the test or the code when it fails**
+  - **NOTE**: This test encodes the expected behavior - it will validate the fix when it passes after implementation
+  - **GOAL**: Surface counterexamples that demonstrate the bug exists
+  - **Scoped PBT Approach**: Scope the property to concrete failing cases - any valid chat message with the invalid model "google/gemini-2.0-flash-exp:free"
+  - Test that sending a valid chat message (e.g., "Hello") with OPENROUTER_MODEL="google/gemini-2.0-flash-exp:free" results in HTTP 502 error
+  - Test implementation details from Bug Condition in design:
+    - Input: ChatRequest with valid message (non-empty, trimmed)
+    - Precondition: OPENROUTER_API_KEY is configured
+    - Precondition: OPENROUTER_MODEL == "google/gemini-2.0-flash-exp:free"
+    - Expected to fail: OpenRouter API returns HTTP 400/404 with "Model not found"
+    - Expected to fail: Backend returns HTTP 502 "AI_PROVIDER_ERROR"
+  - The test assertions should match the Expected Behavior Properties from design:
+    - After fix: HTTP status should be 200
+    - After fix: Response should contain a valid AI-generated reply
+    - After fix: Reply should be non-empty string
+  - Run test on UNFIXED code with curl or integration test framework
+  - **EXPECTED OUTCOME**: Test FAILS (this is correct - it proves the bug exists)
+  - Document counterexamples found:
+    - Exact HTTP status code from OpenRouter (expected: 400 or 404)
+    - Error message from OpenRouter API
+    - Backend HTTP status returned to client (expected: 502)
+    - Backend error code (expected: "AI_PROVIDER_ERROR")
+  - Mark task complete when test is written, run, and failure is documented
+  - _Requirements: 1.1, 2.1, 2.2_
+
+- [x] 2. Write preservation property tests (BEFORE implementing fix)
+  - **Property 2: Preservation** - Non-Model Configuration Behavior
+  - **IMPORTANT**: Follow observation-first methodology
+  - Observe behavior on UNFIXED code for non-buggy inputs (cases where bug condition doesn't apply)
+  - Write property-based tests capturing observed behavior patterns from Preservation Requirements:
+    - Test 1: Missing API Key Error Handling
+      - Observe: Remove OPENROUTER_API_KEY from environment
+      - Observe: Send valid chat message
+      - Expected: Returns HTTP 503 with error code "AI_NOT_CONFIGURED"
+      - Property: For all inputs where API key is missing, error handling returns HTTP 503
+    - Test 2: Empty Message Validation
+      - Observe: Send empty or whitespace-only message
+      - Expected: Returns HTTP 400 with error code "MESSAGE_REQUIRED"
+      - Property: For all inputs with empty messages, validation rejects with HTTP 400
+    - Test 3: Request Headers Structure
+      - Observe: Inspect outgoing request to OpenRouter API
+      - Expected headers: Authorization, Content-Type, HTTP-Referer, X-Title
+      - Property: For all requests, headers structure remains unchanged
+    - Test 4: Response Parsing Logic
+      - Observe: Mock successful OpenRouter response with structure `{choices: [{message: {content: "text"}}]}`
+      - Expected: Reply extracted from `data.choices[0].message.content`
+      - Property: For all successful responses, parsing logic extracts content correctly
+    - Test 5: Logging Behavior
+      - Observe: Log output for various scenarios (message received, API call, errors)
+      - Expected: Specific log messages appear in correct format
+      - Property: For all scenarios, logging statements remain unchanged
+    - Test 6: Model Display Format
+      - Observe: Returned model field shows "OpenRouter - {model_name}" format
+      - Property: For all responses, model display format remains consistent
+  - Property-based testing generates many test cases for stronger guarantees
+  - Run tests on UNFIXED code
+  - **EXPECTED OUTCOME**: Tests PASS (this confirms baseline behavior to preserve)
+  - Mark task complete when tests are written, run, and passing on unfixed code
+  - _Requirements: 3.1, 3.2, 3.3_
+
+- [x] 3. Fix for OpenRouter invalid model configuration
+
+  - [x] 3.1 Update environment variable to valid free model
+    - Open file: `Sakhi-main/Backend/.env`
+    - Locate line: `OPENROUTER_MODEL=google/gemini-2.0-flash-exp:free`
+    - Replace with: `OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free`
+    - Rationale: nvidia/nemotron-3-ultra-550b-a55b:free is currently the most popular free model on OpenRouter with 1M context window and strong conversational AI capabilities
+    - _Bug_Condition: isBugCondition(input) where input.message is defined and non-empty AND OPENROUTER_MODEL == "google/gemini-2.0-flash-exp:free" AND model does not exist in OpenRouter catalog_
+    - _Expected_Behavior: For any chat request with valid message and valid free model, chatbot returns successful AI response without HTTP 502 errors_
+    - _Preservation: Error handling for missing API keys, request formatting, response parsing, logging must remain unchanged_
+    - _Requirements: 1.1, 2.1, 2.2, 3.1, 3.2, 3.3_
+
+  - [x] 3.2 Update default value in code for consistency
+    - Open file: `Sakhi-main/Backend/src/config/env.ts`
+    - Locate line 15: `OPENROUTER_MODEL: z.string().default('google/gemini-2.0-flash-exp:free')`
+    - Replace with: `OPENROUTER_MODEL: z.string().default('nvidia/nemotron-3-ultra-550b-a55b:free')`
+    - Ensures code default matches environment variable for consistency
+    - _Requirements: 1.1, 2.1_
+
+  - [x] 3.3 Verify bug condition exploration test now passes
+    - **Property 1: Expected Behavior** - Valid Model Returns Successful Response
+    - **IMPORTANT**: Re-run the SAME test from task 1 - do NOT write a new test
+    - The test from task 1 encodes the expected behavior
+    - When this test passes, it confirms the expected behavior is satisfied
+    - Run bug condition exploration test from step 1
+    - Expected results:
+      - HTTP status should be 200 (not 502)
+      - Response should contain valid AI-generated reply
+      - Reply should be non-empty string
+      - Model field should show "nvidia/nemotron-3-ultra" in the name
+    - **EXPECTED OUTCOME**: Test PASSES (confirms bug is fixed)
+    - _Requirements: 2.1, 2.2_
+
+  - [x] 3.4 Verify preservation tests still pass
+    - **Property 2: Preservation** - Non-Model Configuration Behavior
+    - **IMPORTANT**: Re-run the SAME tests from task 2 - do NOT write new tests
+    - Run all preservation property tests from step 2:
+      - Test 1: Missing API Key → HTTP 503 "AI_NOT_CONFIGURED"
+      - Test 2: Empty Message → HTTP 400 "MESSAGE_REQUIRED"
+      - Test 3: Request Headers → Authorization, Content-Type, HTTP-Referer, X-Title present
+      - Test 4: Response Parsing → Content extracted from data.choices[0].message.content
+      - Test 5: Logging → Log messages appear correctly
+      - Test 6: Model Display → "OpenRouter - {model_name}" format
+    - **EXPECTED OUTCOME**: Tests PASS (confirms no regressions)
+    - Confirm all tests still pass after fix (no regressions)
+    - _Requirements: 3.1, 3.2, 3.3_
+
+- [x] 4. Checkpoint - Ensure all tests pass
+  - Restart backend server to load new environment variable
+  - Run all tests from tasks 1-3
+  - Verify chatbot responds successfully to chat messages
+  - Verify no regressions in error handling or other functionality
+  - If any issues arise, document and ask user for guidance

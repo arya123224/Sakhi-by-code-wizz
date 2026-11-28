@@ -1,16 +1,30 @@
+﻿/**
+ * Hybrid Authentication System for SAKHI
+ * Supports both Local Storage (demo) and AWS Cognito
+ */
+
+import { USE_COGNITO } from './authConfig';
+
+// Cognito imports
+import {
+  cognitoSignUp,
+  cognitoSignIn,
+  cognitoSignOut,
+  cognitoConfirmSignUp,
+  cognitoResendCode,
+  cognitoGetCurrentUser,
+  getRememberedEmail,
+  type CognitoUser,
+} from './cognitoAuth';
+
+// Local storage types and functions
 export interface SakhiUser {
   id: string;
   fullName: string;
   email: string;
   phone?: string;
-  createdAt: string;
-}
-
-export interface SakhiReflection {
-  id: string;
-  prompt: string;
-  entry: string;
-  mood: 'Serene' | 'Focused' | 'Restorative' | 'Radiant';
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   createdAt: string;
 }
 
@@ -31,26 +45,6 @@ export interface SignupFormValues {
 
 export type ValidationErrors<T extends string> = Partial<Record<T, string>>;
 
-export interface StorageAdapter {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-
-export const DEMO_MEMBER: SakhiUser & { password: string } = {
-  id: 'sakhi-member-01',
-  fullName: 'Amara Sen',
-  email: 'amara@sakhi.studio',
-  phone: '+1 415 890 4321',
-  password: 'PlatinumRose26',
-  createdAt: '2026-09-14T09:00:00.000Z',
-};
-
-const USERS_KEY = 'sakhi_members_v1';
-const SESSION_KEY = 'sakhi_active_session_v1';
-const REMEMBERED_KEY = 'sakhi_remembered_identifier_v1';
-const REFLECTIONS_KEY = 'sakhi_reflections_v1';
-
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_DIGITS_REGEX = /^\+?[\d\s\-().]{7,20}$/;
 
@@ -69,15 +63,6 @@ export function isValidPhone(value: string): boolean {
   return digitsOnly.length >= 7 && digitsOnly.length <= 15;
 }
 
-export function isValidIdentifier(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-  if (trimmed.includes('@')) {
-    return isValidEmail(trimmed);
-  }
-  return isValidPhone(trimmed);
-}
-
 export function validateLoginForm(
   values: LoginFormValues
 ): ValidationErrors<'identifier' | 'password'> {
@@ -85,15 +70,15 @@ export function validateLoginForm(
   const id = values.identifier.trim();
 
   if (!id) {
-    errors.identifier = 'Enter your email address or phone number.';
-  } else if (!isValidIdentifier(id)) {
-    errors.identifier = 'Enter a valid email address or 7–15 digit phone number.';
+    errors.identifier = 'Enter your email address.';
+  } else if (!isValidEmail(id)) {
+    errors.identifier = 'Enter a valid email address.';
   }
 
   if (!values.password) {
     errors.password = 'Enter your password to continue.';
-  } else if (values.password.length < 6) {
-    errors.password = 'Password must be at least 6 characters.';
+  } else if (values.password.length < (USE_COGNITO ? 8 : 6)) {
+    errors.password = `Password must be at least ${USE_COGNITO ? 8 : 6} characters.`;
   }
 
   return errors;
@@ -108,15 +93,17 @@ export function evaluatePasswordStrength(password: string): PasswordStrength {
   if (!password || password.length < 8) {
     return { score: 1, label: 'Fragile' };
   }
+
   const hasUpper = /[A-Z]/.test(password);
   const hasLower = /[a-z]/.test(password);
-  const hasNumberOrSymbol = /[\d\W_]/.test(password);
-  const criteriaMet = [hasUpper, hasLower, hasNumberOrSymbol].filter(Boolean).length;
+  const hasNumber = /\d/.test(password);
 
-  if (password.length >= 10 && criteriaMet >= 3) {
+  const criteriaMet = [hasUpper, hasLower, hasNumber].filter(Boolean).length;
+
+  if (password.length >= 12 && criteriaMet === 3) {
     return { score: 3, label: 'Strong' };
   }
-  if (criteriaMet >= 2) {
+  if (password.length >= 10 && criteriaMet >= 2) {
     return { score: 2, label: 'Balanced' };
   }
   return { score: 1, label: 'Fragile' };
@@ -147,13 +134,21 @@ export function validateSignupForm(
 
   const trimmedPhone = values.phone.trim();
   if (trimmedPhone && !isValidPhone(trimmedPhone)) {
-    errors.phone = 'Enter a valid phone number or leave this field blank.';
+    errors.phone = 'Enter a valid phone number or leave blank.';
   }
 
   if (!values.password) {
     errors.password = 'Create a password with at least 8 characters.';
   } else if (values.password.length < 8) {
     errors.password = 'Password must be at least 8 characters.';
+  } else if (USE_COGNITO) {
+    const hasUpper = /[A-Z]/.test(values.password);
+    const hasLower = /[a-z]/.test(values.password);
+    const hasNumber = /\d/.test(values.password);
+
+    if (!hasUpper || !hasLower || !hasNumber) {
+      errors.password = 'Password must include uppercase, lowercase, and numbers.';
+    }
   }
 
   if (!values.confirmPassword) {
@@ -172,66 +167,51 @@ export function validateSignupForm(
 export function validateForgotIdentifier(identifier: string): string | null {
   const trimmed = identifier.trim();
   if (!trimmed) {
-    return 'Enter the email address or phone number linked to your account.';
+    return 'Enter your email address.';
   }
-  if (!isValidIdentifier(trimmed)) {
-    return 'Enter a valid email address or 7–15 digit phone number.';
+  if (!isValidEmail(trimmed)) {
+    return 'Enter a valid email address.';
   }
   return null;
 }
 
+// Demo account for local storage mode
+export const DEMO_MEMBER = {
+  id: 'sakhi-member-01',
+  fullName: 'Amara Sen',
+  email: 'amara@sakhi.studio',
+  phone: '+1 415 890 4321',
+  password: 'PlatinumRose26',
+  createdAt: '2026-09-14T09:00:00.000Z',
+};
+
+// Local storage functions (original implementation)
+const USERS_KEY = 'sakhi_members_v1';
+const SESSION_KEY = 'sakhi_active_session_v1';
+const REMEMBERED_KEY = 'sakhi_remembered_identifier_v1';
+
 type StoredMember = SakhiUser & { password: string };
 
-function getBrowserStorage(): StorageAdapter {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    return window.localStorage;
-  }
-  const memory = new Map<string, string>();
-  return {
-    getItem: (k) => memory.get(k) ?? null,
-    setItem: (k, v) => void memory.set(k, v),
-    removeItem: (k) => void memory.delete(k),
-  };
-}
-
-function loadMembers(storage: StorageAdapter): StoredMember[] {
+function loadMembers(): StoredMember[] {
   try {
-    const raw = storage.getItem(USERS_KEY);
-    if (!raw) {
-      return [DEMO_MEMBER];
-    }
+    const raw = localStorage.getItem(USERS_KEY);
+    if (!raw) return [DEMO_MEMBER as any];
     const parsed = JSON.parse(raw) as StoredMember[];
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return [DEMO_MEMBER];
-    }
-    const hasDemo = parsed.some(
-      (m) => m.email.toLowerCase() === DEMO_MEMBER.email.toLowerCase()
-    );
-    return hasDemo ? parsed : [DEMO_MEMBER, ...parsed];
+    const hasDemo = parsed.some((m) => m.email.toLowerCase() === DEMO_MEMBER.email.toLowerCase());
+    return hasDemo ? parsed : [DEMO_MEMBER as any, ...parsed];
   } catch {
-    return [DEMO_MEMBER];
+    return [DEMO_MEMBER as any];
   }
 }
 
-function saveMembers(members: StoredMember[], storage: StorageAdapter): void {
-  storage.setItem(USERS_KEY, JSON.stringify(members));
+function saveMembers(members: StoredMember[]): void {
+  localStorage.setItem(USERS_KEY, JSON.stringify(members));
 }
 
-function toPublicUser(member: StoredMember): SakhiUser {
-  return {
-    id: member.id,
-    fullName: member.fullName,
-    email: member.email,
-    phone: member.phone,
-    createdAt: member.createdAt,
-  };
-}
-
-export function authenticateMember(
-  values: LoginFormValues,
-  storage: StorageAdapter = getBrowserStorage()
+function localAuthenticateMember(
+  values: LoginFormValues
 ): { ok: true; user: SakhiUser } | { ok: false; error: string } {
-  const members = loadMembers(storage);
+  const members = loadMembers();
   const identifier = values.identifier.trim();
   const normalizedInputPhone = normalizePhone(identifier);
 
@@ -243,50 +223,30 @@ export function authenticateMember(
   });
 
   if (!matched || matched.password !== values.password) {
-    return {
-      ok: false,
-      error: 'Credentials did not match an existing S.A.K.H.I profile.',
-    };
+    return { ok: false, error: 'Credentials did not match.' };
   }
 
-  const publicUser = toPublicUser(matched);
-  storage.setItem(SESSION_KEY, JSON.stringify(publicUser));
+  const { password, ...publicUser } = matched;
+  localStorage.setItem(SESSION_KEY, JSON.stringify(publicUser));
 
   if (values.rememberMe) {
-    storage.setItem(REMEMBERED_KEY, identifier);
+    localStorage.setItem(REMEMBERED_KEY, identifier);
   } else {
-    storage.removeItem(REMEMBERED_KEY);
+    localStorage.removeItem(REMEMBERED_KEY);
   }
 
   return { ok: true, user: publicUser };
 }
 
-export function registerMember(
-  values: SignupFormValues,
-  storage: StorageAdapter = getBrowserStorage()
+function localRegisterMember(
+  values: SignupFormValues
 ): { ok: true; user: SakhiUser } | { ok: false; error: string } {
-  const members = loadMembers(storage);
+  const members = loadMembers();
   const emailLower = values.email.trim().toLowerCase();
-  const normalizedPhone = values.phone.trim() ? normalizePhone(values.phone) : '';
 
   const emailTaken = members.some((m) => m.email.toLowerCase() === emailLower);
   if (emailTaken) {
-    return {
-      ok: false,
-      error: 'An account with this email address already exists. Please sign in.',
-    };
-  }
-
-  if (normalizedPhone) {
-    const phoneTaken = members.some(
-      (m) => m.phone && normalizePhone(m.phone) === normalizedPhone
-    );
-    if (phoneTaken) {
-      return {
-        ok: false,
-        error: 'An account with this phone number already exists.',
-      };
-    }
+    return { ok: false, error: 'An account with this email already exists.' };
   }
 
   const newMember: StoredMember = {
@@ -296,21 +256,19 @@ export function registerMember(
     phone: values.phone.trim() || undefined,
     password: values.password,
     createdAt: new Date().toISOString(),
-  };
+  } as any;
 
-  saveMembers([newMember, ...members], storage);
-  const publicUser = toPublicUser(newMember);
-  storage.setItem(SESSION_KEY, JSON.stringify(publicUser));
-  storage.setItem(REMEMBERED_KEY, newMember.email);
+  saveMembers([newMember, ...members]);
+  const { password, ...publicUser } = newMember;
+  localStorage.setItem(SESSION_KEY, JSON.stringify(publicUser));
+  localStorage.setItem(REMEMBERED_KEY, newMember.email);
 
   return { ok: true, user: publicUser };
 }
 
-export function getActiveSession(
-  storage: StorageAdapter = getBrowserStorage()
-): SakhiUser | null {
+function localGetSession(): SakhiUser | null {
   try {
-    const raw = storage.getItem(SESSION_KEY);
+    const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     return JSON.parse(raw) as SakhiUser;
   } catch {
@@ -318,65 +276,99 @@ export function getActiveSession(
   }
 }
 
-export function clearActiveSession(
-  storage: StorageAdapter = getBrowserStorage()
-): void {
-  storage.removeItem(SESSION_KEY);
+function localSignOut(): void {
+  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(REMEMBERED_KEY);
 }
 
-export function getRememberedIdentifier(
-  storage: StorageAdapter = getBrowserStorage()
-): string {
-  return storage.getItem(REMEMBERED_KEY) ?? '';
+function localGetRemembered(): string {
+  return localStorage.getItem(REMEMBERED_KEY) || '';
 }
 
-const DEFAULT_REFLECTIONS: SakhiReflection[] = [
-  {
-    id: 'refl-1',
-    prompt: 'How will you make tomorrow meaningful?',
-    entry: 'Protecting an unhurried morning hour before opening messages, and walking at dusk.',
-    mood: 'Serene',
-    createdAt: '2026-11-26T18:30:00.000Z',
-  },
-];
-
-export function loadReflections(
-  storage: StorageAdapter = getBrowserStorage()
-): SakhiReflection[] {
-  try {
-    const raw = storage.getItem(REFLECTIONS_KEY);
-    if (!raw) return DEFAULT_REFLECTIONS;
-    const parsed = JSON.parse(raw) as SakhiReflection[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_REFLECTIONS;
-  } catch {
-    return DEFAULT_REFLECTIONS;
+// Main exported functions - hybrid implementation
+export async function authenticateMember(
+  values: LoginFormValues
+): Promise<{ ok: true; user: SakhiUser } | { ok: false; error: string }> {
+  if (USE_COGNITO) {
+    const result = await cognitoSignIn({
+      email: values.identifier,
+      password: values.password,
+      rememberMe: values.rememberMe,
+    });
+    return result.success
+      ? { ok: true, user: result.user }
+      : { ok: false, error: result.error };
+  } else {
+    return localAuthenticateMember(values);
   }
 }
 
-export function saveReflection(
-  entry: Omit<SakhiReflection, 'id' | 'createdAt'>,
-  storage: StorageAdapter = getBrowserStorage()
-): SakhiReflection[] {
-  const existing = loadReflections(storage);
-  const next: SakhiReflection[] = [
-    {
-      ...entry,
-      id: `refl-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-    },
-    ...existing,
-  ];
-  storage.setItem(REFLECTIONS_KEY, JSON.stringify(next));
-  return next;
+export async function registerMember(
+  values: SignupFormValues
+): Promise<
+  | { ok: true; user?: SakhiUser; userId?: string; needsVerification?: boolean }
+  | { ok: false; error: string }
+> {
+  if (USE_COGNITO) {
+    const result = await cognitoSignUp({
+      email: values.email,
+      password: values.password,
+      fullName: values.fullName,
+      phone: values.phone || undefined,
+    });
+    return result.success
+      ? { ok: true, userId: result.userId, needsVerification: true }
+      : { ok: false, error: result.error };
+  } else {
+    return localRegisterMember(values);
+  }
 }
 
-export function signOut(storage: StorageAdapter = getBrowserStorage()): void {
-  clearActiveSession(storage);
-  storage.removeItem(REMEMBERED_KEY);
+export async function confirmSignUp(
+  email: string,
+  code: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (USE_COGNITO) {
+    const result = await cognitoConfirmSignUp({ email, code });
+    return result.success ? { ok: true } : { ok: false, error: result.error };
+  }
+  return { ok: true };
 }
 
-export function tryRestoreSession(
-  storage: StorageAdapter = getBrowserStorage()
-): SakhiUser | null {
-  return getActiveSession(storage);
+export async function resendVerificationCode(
+  email: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (USE_COGNITO) {
+    const result = await cognitoResendCode(email);
+    return result.success ? { ok: true } : { ok: false, error: result.error };
+  }
+  return { ok: true };
+}
+
+export async function getActiveSession(): Promise<SakhiUser | null> {
+  if (USE_COGNITO) {
+    return cognitoGetCurrentUser();
+  } else {
+    return localGetSession();
+  }
+}
+
+export async function signOut(): Promise<void> {
+  if (USE_COGNITO) {
+    await cognitoSignOut();
+  } else {
+    localSignOut();
+  }
+}
+
+export async function tryRestoreSession(): Promise<SakhiUser | null> {
+  return getActiveSession();
+}
+
+export function getRememberedIdentifier(): string {
+  if (USE_COGNITO) {
+    return getRememberedEmail();
+  } else {
+    return localGetRemembered();
+  }
 }

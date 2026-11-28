@@ -1,8 +1,8 @@
+import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, Phone, User } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { VerificationPanel } from './VerificationPanel';
 import {
-  DEMO_MEMBER,
   authenticateMember,
   evaluatePasswordStrength,
   getRememberedIdentifier,
@@ -10,6 +10,7 @@ import {
   validateForgotIdentifier,
   validateLoginForm,
   validateSignupForm,
+  DEMO_MEMBER,
   type SakhiUser,
   type ValidationErrors,
 } from '../utils/authLogic';
@@ -96,7 +97,7 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
     setSubmitting(true);
     await new Promise((r) => window.setTimeout(r, 320));
 
-    const result = authenticateMember({
+    const result = await authenticateMember({
       identifier,
       password: loginPassword,
       rememberMe,
@@ -132,7 +133,7 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
     setSubmitting(true);
     await new Promise((r) => window.setTimeout(r, 360));
 
-    const result = registerMember({
+    const result = await registerMember({
       fullName,
       email: signupEmail,
       phone: signupPhone,
@@ -550,7 +551,7 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
                           setSignupErrors((p) => ({ ...p, phone: undefined }));
                         }
                       }}
-                      placeholder="+1 415 890 4321"
+                      placeholder="+91 98765 43210"
                       aria-invalid={Boolean(signupErrors.phone)}
                       aria-describedby={
                         signupErrors.phone ? 'signup-phone-error' : undefined

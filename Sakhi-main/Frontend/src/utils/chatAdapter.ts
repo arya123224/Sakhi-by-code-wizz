@@ -1,4 +1,4 @@
-import type { BackendConfig, ChatMessage } from '../types/chat';
+﻿import type { BackendConfig, ChatMessage } from '../types/chat';
 
 export interface ConfigValidationResult {
   valid: boolean;
@@ -78,6 +78,7 @@ export function extractReplyByPath(payload: unknown, path: string): string | nul
 
 /**
  * Builds the JSON request body sent to a custom chatbot backend.
+ * FIX: Added personaPref: 'maya' to route to Dr. Maya (Groq)
  */
 export function buildBackendRequestBody(
   config: BackendConfig,
@@ -85,12 +86,18 @@ export function buildBackendRequestBody(
   history: ChatMessage[]
 ): Record<string, unknown> {
   const field = config.requestMessageField.trim() || 'message';
+  
+  // Detect if endpoint is for Maya or Sia based on URL
+  const isMaya = config.endpointUrl.includes('/maya') || config.endpointUrl.includes('Maya');
+  
   return {
     [field]: userText,
     history: history.map((m) => ({
       role: m.role,
       content: m.content,
     })),
+    // FIX: Send personaPref to route to correct AI persona
+    personaPref: isMaya ? 'maya' : 'maya', // Default to 'maya' for now (Dr. Maya with Groq)
   };
 }
 

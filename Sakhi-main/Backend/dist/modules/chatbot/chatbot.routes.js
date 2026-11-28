@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { asyncHandler } from '../../lib/errors.js';
 import { validateBody } from '../../middleware/validate.js';
 import { optionalAuth } from '../../middleware/auth.js';
-import { handleChatRequest, handleReportAnalysis } from './chatbot.service.js';
+import { handleSiaChatRequest } from './sia.service.js';
+import { handleMayaChatRequest, handleReportAnalysis } from './maya.service.js';
 const router = Router();
-const siaChatSchema = z.object({
+const chatSchema = z.object({
     message: z.string().optional(),
     history: z.array(z.any()).default([]),
     permittedContext: z.any().optional(),
@@ -19,8 +20,19 @@ const siaChatSchema = z.object({
     previousPersona: z.string().optional(),
     attachment: z.any().optional(),
 });
-router.post('/chat', optionalAuth, validateBody(siaChatSchema), asyncHandler(async (req, res) => {
-    const result = await handleChatRequest(req.body);
+// Sia - Advanced persona-based chatbot
+router.post('/sia', optionalAuth, validateBody(chatSchema), asyncHandler(async (req, res) => {
+    const result = await handleSiaChatRequest(req.body);
+    res.json(result);
+}));
+// Maya - Health companion chatbot
+router.post('/maya', optionalAuth, validateBody(chatSchema), asyncHandler(async (req, res) => {
+    const result = await handleMayaChatRequest(req.body);
+    res.json(result);
+}));
+// Legacy endpoint - routes to Maya for backwards compatibility
+router.post('/chat', optionalAuth, validateBody(chatSchema), asyncHandler(async (req, res) => {
+    const result = await handleMayaChatRequest(req.body);
     res.json(result);
 }));
 const reportSchema = z.object({

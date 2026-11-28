@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Moon, Plus, SlidersHorizontal, Sun } from 'lucide-react';
 import { BackendConfigModal } from '../components/BackendConfigModal';
 import { ChatComposer } from '../components/ChatComposer';
@@ -26,7 +26,7 @@ const STARTER_PROMPTS = [
 
 const DEFAULT_BACKEND_CONFIG: BackendConfig = {
   mode: 'custom',
-  endpointUrl: (import.meta.env.VITE_API_URL || 'http://localhost:3001/api') + '/chatbot/chat',
+  endpointUrl: (import.meta.env.VITE_API_URL || 'http://localhost:3001/api') + '/chatbot/sia',
   authToken: '',
   requestMessageField: 'message',
   responseReplyPath: 'reply',
@@ -561,3 +561,4 @@ export function ChatbotInterface() {
     </div>
   );
 }
+

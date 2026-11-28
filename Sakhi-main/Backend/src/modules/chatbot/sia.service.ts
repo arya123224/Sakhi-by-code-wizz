@@ -85,43 +85,6 @@ function routePersona(message: string, history: any[], personaPref?: string): Ac
   // Default to friend for warm conversational tone
   return 'friend';
 }
-  
-  // Health queries
-  if (lowerMsg.match(/symptom|pain|period|cycle|health|medical|doctor|diagnose|medication/i)) {
-    return 'health_guide';
-  }
-  
-  // Technical/coding
-  if (lowerMsg.match(/code|debug|error|program|javascript|python|function|api|bug|compile/i)) {
-    return 'technical_expert';
-  }
-  
-  // Study/learning
-  if (lowerMsg.match(/study|learn|exam|homework|explain|understand|teach|concept|question/i)) {
-    return 'study_buddy';
-  }
-  
-  // Fitness
-  if (lowerMsg.match(/workout|exercise|fitness|gym|diet|nutrition|muscle|cardio/i)) {
-    return 'fitness_coach';
-  }
-  
-  // Manual preference override
-  if (personaPref && personaPref !== 'auto') {
-    return personaPref as ActivePersonaId;
-  }
-  
-  // Check conversation history for context
-  if (history.length > 0) {
-    const lastMsg = history[history.length - 1];
-    if (lastMsg.activePersona) {
-      return lastMsg.activePersona;
-    }
-  }
-  
-  // Default to friend for warm conversational tone
-  return 'friend';
-}
 
 export async function handleSiaChatRequest(body: any): Promise<any> {
   const message = body.message?.trim() || '';
@@ -173,7 +136,7 @@ export async function handleSiaChatRequest(body: any): Promise<any> {
         model: env.OPENROUTER_MODEL,
         messages: messages,
         max_tokens: 2048,
-        temperature: 0.8, // Slightly higher for more personality
+        temperature: 0.8,
         top_p: 0.9
       })
     });
@@ -208,4 +171,3 @@ export async function handleSiaChatRequest(body: any): Promise<any> {
     throw new AppError(502, 'AI_PROVIDER_ERROR', 'Sia could not reach the AI service. Please try again.');
   }
 }
-

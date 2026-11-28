@@ -3,8 +3,7 @@ import { z } from 'zod';
 import { asyncHandler } from '../../lib/errors.js';
 import { validateBody } from '../../middleware/validate.js';
 import { optionalAuth } from '../../middleware/auth.js';
-import { handleSiaChatRequest } from './sia.service.js';
-import { handleMayaChatRequest, handleReportAnalysis } from './maya.service.js';
+import { handleChatRequest, handleReportAnalysis } from './chatbot.service.js';
 
 const router = Router();
 
@@ -21,23 +20,28 @@ const chatSchema = z.object({
   countryOrRegion: z.string().optional(),
   previousPersona: z.string().optional(),
   attachment: z.any().optional(),
+  user_id: z.string().optional(),
+  userId: z.string().optional(),
+  external_user_id: z.string().optional(),
 });
 
-// Sia - Advanced persona-based chatbot
-router.post('/sia', optionalAuth, validateBody(chatSchema), asyncHandler(async (req: Request, res: Response) => {
-  const result = await handleSiaChatRequest(req.body);
-  res.json(result);
-}));
-
-// Maya - Health companion chatbot
-router.post('/maya', optionalAuth, validateBody(chatSchema), asyncHandler(async (req: Request, res: Response) => {
-  const result = await handleMayaChatRequest(req.body);
-  res.json(result);
-}));
-
-// Legacy endpoint - routes to Maya for backwards compatibility
+// Unified chatbot endpoint (handles both Sia and Maya with persona routing)
 router.post('/chat', optionalAuth, validateBody(chatSchema), asyncHandler(async (req: Request, res: Response) => {
-  const result = await handleMayaChatRequest(req.body);
+  const result = await handleChatRequest(req.body);
+  res.json(result);
+}));
+
+// Sia - Wellness companion (legacy endpoint, routes to unified service)
+router.post('/sia', optionalAuth, validateBody(chatSchema), asyncHandler(async (req: Request, res: Response) => {
+  req.body.personaPref = 'sia';
+  const result = await handleChatRequest(req.body);
+  res.json(result);
+}));
+
+// Maya - Healthcare doctor (legacy endpoint, routes to unified service with Groq)
+router.post('/maya', optionalAuth, validateBody(chatSchema), asyncHandler(async (req: Request, res: Response) => {
+  req.body.personaPref = 'maya';
+  const result = await handleChatRequest(req.body);
   res.json(result);
 }));
 

@@ -12,7 +12,9 @@ const schema = z.object({
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().default('gemini-3.8-flash'),
   OPENROUTER_API_KEY: z.string().optional().default(''),
-  OPENROUTER_MODEL: z.string().default('nvidia/nemotron-3-ultra-550b-a55b:free'),
+  OPENROUTER_MODEL: z.string().default('google/gemini-2.0-flash-exp:free'),
+  GROQ_API_KEY: z.string().optional().default(''),
+  GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
   DATA_ENCRYPTION_KEY: z.string().optional().default(''),
   AWS_BEARER_TOKEN_BEDROCK: z.string().optional().default(''),
 });

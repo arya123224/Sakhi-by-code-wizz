@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Hybrid Authentication System for SAKHI
  * Supports both Local Storage (demo) and AWS Cognito
  */
@@ -175,6 +175,16 @@ export function validateForgotIdentifier(identifier: string): string | null {
   return null;
 }
 
+export function validateVerificationCode(code: string): string | null {
+  const trimmed = code.trim();
+  if (!trimmed) {
+    return 'Enter the verification code.';
+  }
+  if (!/^\d{6}$/.test(trimmed)) {
+    return 'Code must be 6 digits.';
+  }
+  return null;
+}
 // Demo account for local storage mode
 export const DEMO_MEMBER = {
   id: 'sakhi-member-01',
@@ -314,7 +324,6 @@ export async function registerMember(
       email: values.email,
       password: values.password,
       fullName: values.fullName,
-      phone: values.phone || undefined,
     });
     return result.success
       ? { ok: true, userId: result.userId, needsVerification: true }

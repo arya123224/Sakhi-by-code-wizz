@@ -1,15 +1,15 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import { Mail, ArrowRight, RefreshCw } from 'lucide-react';
 import { confirmSignUp, resendVerificationCode, validateVerificationCode } from '../utils/authLogic';
 
 interface VerificationPanelProps {
   email: string;
-  onVerified: () => void;
-  onBack: () => void;
+  onSuccess: (user: any) => void;
+  onCancel: () => void;
 }
 
-export function VerificationPanel({ email, onVerified, onBack }: VerificationPanelProps) {
+export function VerificationPanel({ email, onSuccess, onCancel }: VerificationPanelProps) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,7 +33,7 @@ export function VerificationPanel({ email, onVerified, onBack }: VerificationPan
       const result = await confirmSignUp(email, code);
 
       if (result.ok) {
-        onVerified();
+        await onSuccess({ id: email, email, fullName: '', emailVerified: true, createdAt: new Date().toISOString() });
       } else {
         setError(result.error);
       }
@@ -139,7 +139,7 @@ export function VerificationPanel({ email, onVerified, onBack }: VerificationPan
 
             <button
               type="button"
-              onClick={onBack}
+              onClick={onCancel}
               className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
             >
               Back to Sign Up

@@ -59,6 +59,11 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
   const [forgotError, setForgotError] = useState<string | null>(null);
   const [forgotSent, setForgotSent] = useState(false);
 
+  // Verification State (for Cognito)
+  const [showVerification, setShowVerification] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState('');
+
+
   const passwordStrength = evaluatePasswordStrength(signupPassword);
 
   const switchMode = (nextMode: AuthMode) => {
@@ -142,15 +147,26 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
       acceptTerms,
     });
 
-    setSubmitting(false);
+setSubmitting(false);
 
     if (!result.ok) {
       setServerError(result.error);
       return;
     }
 
-    setStatusMessage('Your S.A.K.H.I profile is ready.');
-    onSuccess(result.user);
+    // Check if user needs email verification (Cognito)
+    if (result.needsVerification) {
+      setVerificationEmail(signupEmail);
+      setShowVerification(true);
+      setStatusMessage('Please check your email for the verification code.');
+      return;
+    }
+
+    // Local storage auth or already verified
+    if (result.user) {
+      setStatusMessage('Your S.A.K.H.I profile is ready.');
+      onSuccess(result.user);
+    }
   };
 
   const handleForgotSubmit = async (e: FormEvent) => {
@@ -178,6 +194,25 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
           className="absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#d48da2]/85 to-transparent"
         />
 
+        {/* Show verification panel if needed */}
+        {showVerification && (
+          <VerificationPanel
+            email={verificationEmail}
+            onSuccess={async (user) => {
+              setShowVerification(false);
+              setStatusMessage('Email verified successfully!');
+              onSuccess(user);
+            }}
+            onCancel={() => {
+              setShowVerification(false);
+              setServerError(null);
+            }}
+          />
+        )}
+
+        {/* Show auth forms only if not verifying */}
+        {!showVerification && (
+          <>
         {/* Mode Switcher (Login / Create Account) */}
         {mode !== 'forgot' && (
           <div
@@ -871,6 +906,8 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
             </motion.div>
           )}
         </AnimatePresence>
+        </>
+        )}
       </div>
     </div>
   );

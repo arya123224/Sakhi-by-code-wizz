@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Heart, MessageCircle, Sparkles, Moon, Sun, Coffee, Smile, Send, RotateCcw } from 'lucide-react';
 
 const SAKHI_MAYA_CHAT_KEY = 'sakhi_dr_maya_chat_history';
@@ -25,6 +25,24 @@ export const TherapistTab = () => {
   const [input, setInput] = useState('');
   const [mood, setMood] = useState(null);
   const [loading, setLoading] = useState(false);
+  const messagesEndRef = useRef(null);
+  const chatContainerRef = useRef(null);
+
+  const scrollToBottom = (behavior = 'smooth') => {
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTo({
+        top: chatContainerRef.current.scrollHeight,
+        behavior,
+      });
+    }
+    messagesEndRef.current?.scrollIntoView({ behavior, block: 'nearest' });
+  };
+
+  useEffect(() => {
+    scrollToBottom('smooth');
+    const timer = setTimeout(() => scrollToBottom('smooth'), 120);
+    return () => clearTimeout(timer);
+  }, [messages, loading]);
 
   useEffect(() => {
     try {
@@ -277,7 +295,7 @@ export const TherapistTab = () => {
       {/* Chat Interface */}
       <div className="bg-white rounded-3xl shadow-lg border border-gray-200 overflow-hidden">
         {/* Chat Messages */}
-        <div className="h-96 overflow-y-auto p-6 space-y-4">
+        <div ref={chatContainerRef} className="h-96 overflow-y-auto p-6 space-y-4 scroll-smooth">
           {messages.map((message, index) => (
             <div
               key={index}
@@ -312,6 +330,7 @@ export const TherapistTab = () => {
               </div>
             </div>
           )}
+          <div ref={messagesEndRef} />
         </div>
 
         {/* Input Area */}

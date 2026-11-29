@@ -90,8 +90,79 @@ export const TherapistTab = () => {
       };
       setMessages(prev => [...prev, aiMessage]);
     } catch (err) {
-      console.warn('Backend call fallback, using trained Dr. Maya clinical engine:', err);
-      const reply = getDrMayaDoctorResponse(userText);
+      console.warn('Backend call failed, checking direct Groq/LLM connection:', err);
+      
+      const groqKey = typeof import.meta !== 'undefined' && import.meta.env?.VITE_GROQ_API_KEY ? import.meta.env.VITE_GROQ_API_KEY.trim() : '';
+      const openRouterKey = typeof import.meta !== 'undefined' && import.meta.env?.VITE_OPENROUTER_API_KEY ? import.meta.env.VITE_OPENROUTER_API_KEY.trim() : '';
+      
+      let directReply = null;
+
+      // Try direct Groq Cloud API if key is available in environment
+      if (groqKey && !groqKey.includes('your_groq')) {
+        try {
+          const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${groqKey}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              model: 'llama-3.3-70b-versatile',
+              messages: [
+                {
+                  role: 'system',
+                  content: "You are Dr. Maya, a warm, attentive, and highly trained female clinical wellness doctor for women. You evaluate symptoms with clinical accuracy, empathy, practical home protocols, and clear red flags. Respond concisely, warmly, and medically accurately."
+                },
+                ...historyPayload.slice(-6),
+                { role: 'user', content: userText }
+              ],
+              temperature: 0.6,
+              max_tokens: 1024
+            })
+          });
+
+          if (groqRes.ok) {
+            const groqData = await groqRes.json();
+            directReply = groqData.choices?.[0]?.message?.content?.trim();
+          }
+        } catch (groqErr) {
+          console.warn('Direct Groq inference call failed:', groqErr);
+        }
+      }
+
+      // Try direct OpenRouter if available
+      if (!directReply && openRouterKey && !openRouterKey.includes('your_openrouter')) {
+        try {
+          const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${openRouterKey}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              model: 'google/gemini-2.0-flash-exp:free',
+              messages: [
+                {
+                  role: 'system',
+                  content: "You are Dr. Maya, a compassionate female medical and wellness doctor. Address the user's symptoms clinically and empathetically."
+                },
+                ...historyPayload.slice(-6),
+                { role: 'user', content: userText }
+              ],
+              max_tokens: 1024
+            })
+          });
+
+          if (orRes.ok) {
+            const orData = await orRes.json();
+            directReply = orData.choices?.[0]?.message?.content?.trim();
+          }
+        } catch (orErr) {
+          console.warn('Direct OpenRouter call failed:', orErr);
+        }
+      }
+
+      const reply = directReply || getDrMayaDoctorResponse(userText);
       const aiMessage = {
         type: 'therapist',
         text: reply,

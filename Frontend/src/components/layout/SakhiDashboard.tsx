@@ -11,17 +11,21 @@ import { DayPlannerTab } from '../tabs/DayPlannerTab';
 import { WelfareSchemesTab } from '../tabs/WelfareSchemesTab';
 import { LawBookTab } from '../tabs/LawBookTab';
 import { ResourceHubTab } from '../tabs/ResourceHubTab';
+import { ProfileTab } from '../tabs/ProfileTab';
 import { useTheme } from '../../context/ThemeContext';
 import { ThemeSelector } from './ThemeSelector';
+import type { SakhiUser } from '../../utils/authLogic';
 
-type TabId = 'period' | 'sos' | 'resources' | 'law' | 'welfare' | 'therapist' | 'fitness' | 'planner';
+type TabId = 'period' | 'sos' | 'resources' | 'law' | 'welfare' | 'therapist' | 'fitness' | 'planner' | 'profile';
 
 interface SakhiDashboardProps {
+  user?: SakhiUser | null;
+  onSignOut?: () => void;
   onOpenAuth?: () => void;
   onOpenChatbot?: () => void;
 }
 
-export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProps) {
+export function SakhiDashboard({ user, onSignOut, onOpenAuth, onOpenChatbot }: SakhiDashboardProps) {
   const [activeTab, setActiveTab] = useState<TabId>('period');
   const { theme } = useTheme();
 
@@ -36,6 +40,7 @@ export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProp
     { id: 'therapist' as TabId, text: 'Dr. Maya' },
     { id: 'fitness' as TabId, text: 'Fitness' },
     { id: 'planner' as TabId, text: 'Planner' },
+    { id: 'profile' as TabId, text: 'Profile' },
   ];
 
   const renderTabContent = () => {
@@ -56,6 +61,8 @@ export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProp
         return <FitnessJournalTab />;
       case 'planner':
         return <DayPlannerTab />;
+      case 'profile':
+        return <ProfileTab user={user} onSignOut={onSignOut} />;
       default:
         return <PeriodTrackerTab />;
     }
@@ -216,18 +223,21 @@ export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProp
               {/* Theme Selector */}
               <ThemeSelector />
 
-              {/* Member Button */}
+              {/* Profile & Member Button */}
               <button 
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                title="Open Profile & Settings"
                 style={{
-                  padding: '0.5rem 1rem',
+                  padding: '0.45rem 0.9rem',
                   borderRadius: '0.5rem',
-                  border: '1px solid rgba(255, 255, 255, 0.4)',
-                  background: 'rgba(255, 255, 255, 0.2)',
+                  border: activeTab === 'profile' ? '1px solid rgba(255, 255, 255, 0.8)' : '1px solid rgba(255, 255, 255, 0.4)',
+                  background: activeTab === 'profile' ? 'rgba(255, 255, 255, 0.35)' : 'rgba(255, 255, 255, 0.2)',
                   backdropFilter: 'blur(15px)',
                   WebkitBackdropFilter: 'blur(15px)',
                   color: '#ffffff',
                   fontSize: '0.875rem',
-                  fontWeight: '500',
+                  fontWeight: '600',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -235,23 +245,12 @@ export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProp
                   whiteSpace: 'nowrap',
                   boxShadow: 'none',
                   outline: 'none',
-                  textShadow: 'none'
+                  textShadow: 'none',
+                  transition: 'all 0.2s ease'
                 }}
               >
-                <span>Sakhi</span>
-                <span style={{
-                  background: 'rgba(255, 255, 255, 0.5)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  padding: '0.125rem 0.5rem',
-                  borderRadius: '0.375rem',
-                  fontSize: '0.75rem',
-                  fontWeight: '700',
-                  color: '#1a1a1a',
-                  border: '1px solid rgba(255, 255, 255, 0.6)',
-                  outline: 'none',
-                  textShadow: 'none'
-                }}>Pro</span>
+                <span>🌸</span>
+                <span>Profile</span>
               </button>
             </div>
           </div>

@@ -190,6 +190,8 @@ export default function App() {
       {appState === 'main' && (
         <div className="relative">
           <SakhiDashboard 
+            user={user}
+            onSignOut={handleSignOut}
             onOpenAuth={() => setAppState('platinum-auth')}
             onOpenChatbot={handleOpenChatbot}
           />

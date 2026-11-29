@@ -49,8 +49,8 @@ export class GroqService {
 
   constructor() {
     this.apiKey = env.GROQ_API_KEY || '';
-    this.primaryModel = env.GROQ_MODEL || 'openai/gpt-oss-120b';
-    this.fallbackModel = 'openai/gpt-oss-20b'; // Fast fallback for real-time responses
+    this.primaryModel = env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+    this.fallbackModel = 'llama-3.1-8b-instant'; // Fast fallback for real-time responses
   }
 
   /**

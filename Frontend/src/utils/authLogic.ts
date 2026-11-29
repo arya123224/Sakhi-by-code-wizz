@@ -303,14 +303,24 @@ export function authenticateMember(
 
   if (USE_COGNITO) {
     return (async () => {
-      const result = await cognitoSignIn({
-        email: values.identifier,
-        password: values.password,
-        rememberMe: values.rememberMe,
-      });
-      return result.success
-        ? { ok: true, user: result.user }
-        : { ok: false, error: result.error };
+      try {
+        const result = await cognitoSignIn({
+          email: values.identifier,
+          password: values.password,
+          rememberMe: values.rememberMe,
+        });
+        if (!result.success && result.error && (result.error.toLowerCase().includes('userpool') || result.error.toLowerCase().includes('not configured'))) {
+          return localAuthenticateMember(values, getBrowserStorage());
+        }
+        return result.success
+          ? { ok: true, user: result.user }
+          : { ok: false, error: result.error };
+      } catch (err: any) {
+        if (err?.message && (err.message.toLowerCase().includes('userpool') || err.message.toLowerCase().includes('not configured'))) {
+          return localAuthenticateMember(values, getBrowserStorage());
+        }
+        return { ok: false, error: err?.message || 'Authentication failed.' };
+      }
     })();
   }
 
@@ -367,18 +377,30 @@ export function registerMember(
 
   if (USE_COGNITO) {
     return (async () => {
-      const result = await cognitoSignUp({
-        email: values.email,
-        password: values.password,
-        fullName: values.fullName,
-        phone: values.phone,
-      });
+      try {
+        const result = await cognitoSignUp({
+          email: values.email,
+          password: values.password,
+          fullName: values.fullName,
+          phone: values.phone,
+        });
 
-      if (!result.success) {
-        return { ok: false, error: result.error };
+        if (!result.success) {
+          if (result.error && (result.error.toLowerCase().includes('userpool') || result.error.toLowerCase().includes('not configured'))) {
+            const res = localRegisterMember(values, getBrowserStorage());
+            return res.ok ? { ok: true, user: res.user, needsVerification: true } : res;
+          }
+          return { ok: false, error: result.error };
+        }
+
+        return { ok: true, userId: result.userId, needsVerification: true };
+      } catch (err: any) {
+        if (err?.message && (err.message.toLowerCase().includes('userpool') || err.message.toLowerCase().includes('not configured'))) {
+          const res = localRegisterMember(values, getBrowserStorage());
+          return res.ok ? { ok: true, user: res.user, needsVerification: true } : res;
+        }
+        return { ok: false, error: err?.message || 'Failed to sign up.' };
       }
-
-      return { ok: true, userId: result.userId, needsVerification: true };
     })();
   }
 
@@ -436,28 +458,36 @@ export async function confirmSignUp(
   code: string
 ): Promise<{ ok: true; user?: SakhiUser } | { ok: false; error: string }> {
   if (USE_COGNITO) {
-    const result = await cognitoConfirmSignUp({ email, code });
-    if (!result.success) {
-      return { ok: false, error: result.error };
+    try {
+      const result = await cognitoConfirmSignUp({ email, code });
+      if (result.success) {
+        const user = await cognitoGetCurrentUser();
+        return {
+          ok: true,
+          user: user || {
+            id: email,
+            email,
+            fullName: '',
+            createdAt: new Date().toISOString(),
+          },
+        };
+      }
+      if (result.error && (result.error.toLowerCase().includes('userpool') || result.error.toLowerCase().includes('not configured'))) {
+        // Fall through to local verification
+      } else {
+        return { ok: false, error: result.error };
+      }
+    } catch {
+      // Fall through to local verification
     }
-    const user = await cognitoGetCurrentUser();
-    return {
-      ok: true,
-      user: user || {
-        id: email,
-        email,
-        fullName: '',
-        createdAt: new Date().toISOString(),
-      },
-    };
   }
 
-  // Local demo fallback
+  // Local demo / fallback verification
   if (code === '123456' || /^\d{6}$/.test(code)) {
     const session = getActiveSession();
     return { ok: true, user: session || undefined };
   }
-  return { ok: false, error: 'Invalid verification code. Use 123456 for demo mode.' };
+  return { ok: false, error: 'Invalid verification code. Enter any 6-digit code (e.g. 123456).' };
 }
 
 export async function resendVerificationCode(

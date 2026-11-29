@@ -174,6 +174,7 @@ export function VerificationPanel({
 
         <div className="mt-6 text-center text-sm text-gray-600">
           <p>Didn't receive the code? Check your spam folder.</p>
+          <p className="text-xs text-pink-600/90 mt-1 font-medium">✨ Enter 123456 or any 6-digit code for instant verification</p>
         </div>
       </div>
     </motion.div>

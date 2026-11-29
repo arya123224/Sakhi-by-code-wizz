@@ -11,6 +11,8 @@ import { DayPlannerTab } from '../tabs/DayPlannerTab';
 import { WelfareSchemesTab } from '../tabs/WelfareSchemesTab';
 import { LawBookTab } from '../tabs/LawBookTab';
 import { ResourceHubTab } from '../tabs/ResourceHubTab';
+import { useTheme } from '../../context/ThemeContext';
+import { ThemeSelector } from './ThemeSelector';
 
 type TabId = 'period' | 'sos' | 'resources' | 'law' | 'welfare' | 'therapist' | 'fitness' | 'planner';
 
@@ -21,6 +23,7 @@ interface SakhiDashboardProps {
 
 export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProps) {
   const [activeTab, setActiveTab] = useState<TabId>('period');
+  const { theme } = useTheme();
 
   console.log('🌸 SAKHI DASHBOARD - PURE GLASS TASKBAR! 🌸');
 
@@ -60,16 +63,51 @@ export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProp
 
   return (
     <div style={{ minHeight: '100vh', position: 'relative' }}>
-      {/* Background Image */}
+      {/* Fixed 4K Sanctuary Photographic Backdrop with Dynamic Theme Backdrops & Mood Filter */}
       <div 
+        aria-hidden="true"
         style={{
           position: 'fixed',
           inset: 0,
           zIndex: 0,
-          backgroundImage: 'url(/assets/sanctuary-modern-dreamy.jpg)',
+          backgroundImage: `url(${theme?.backdropImage || '/assets/sanctuary-soft-sophisticated.jpg'})`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
+          transform: 'scale(1.04)',
+          filter: theme?.mood?.backdropFilter || 'saturate(1.25) contrast(1.08) brightness(0.96)',
+          transition: 'all 0.7s ease',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Dynamic Theme Atmospheric Mood Gradient Collaboration */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 1,
+          background: theme?.mood?.ambientGradient || 'radial-gradient(ellipse at 75% 25%, rgba(217, 166, 177, 0.45) 0%, rgba(183, 110, 121, 0.3) 45%, rgba(42, 25, 45, 0.7) 100%)',
+          mixBlendMode: 'multiply',
+          opacity: 0.75,
+          transition: 'all 0.7s ease',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Dynamic Theme Atmospheric Tint Overlay */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 2,
+          backgroundColor: theme?.mood?.overlayTint || 'rgba(247, 243, 239, 0.22)',
+          backdropFilter: 'blur(4px)',
+          WebkitBackdropFilter: 'blur(4px)',
+          transition: 'all 0.7s ease',
+          pointerEvents: 'none',
         }}
       />
 
@@ -142,7 +180,7 @@ export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProp
                       padding: '0.5rem 1rem',
                       borderRadius: '0.5rem',
                       border: isActive 
-                        ? '1px solid rgba(255, 255, 255, 0.6)' 
+                        ? `1.5px solid ${theme?.mid || 'rgba(255, 255, 255, 0.6)'}` 
                         : '1px solid rgba(255, 255, 255, 0.4)',
                       background: isActive 
                         ? 'rgba(255, 255, 255, 0.4)' 
@@ -155,7 +193,9 @@ export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProp
                       cursor: 'pointer',
                       transition: 'all 0.2s ease',
                       whiteSpace: 'nowrap',
-                      boxShadow: 'none',
+                      boxShadow: isActive
+                        ? `0 4px 14px rgba(${theme?.vars?.['--sakhi-shadow'] || '183, 110, 121'}, 0.4)`
+                        : 'none',
                       outline: 'none',
                       textShadow: 'none'
                     }}
@@ -173,30 +213,8 @@ export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProp
               gap: '0.5rem',
               minWidth: 'fit-content'
             }}>
-              {/* Theme Button */}
-              <button 
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '0.5rem',
-                  border: '1px solid rgba(255, 255, 255, 0.4)',
-                  background: 'rgba(255, 255, 255, 0.2)',
-                  backdropFilter: 'blur(15px)',
-                  WebkitBackdropFilter: 'blur(15px)',
-                  color: '#ffffff',
-                  fontSize: '0.875rem',
-                  fontWeight: '500',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  whiteSpace: 'nowrap',
-                  boxShadow: 'none',
-                  outline: 'none',
-                  textShadow: 'none'
-                }}
-              >
-                <span>Theme</span>
-              </button>
+              {/* Theme Selector */}
+              <ThemeSelector />
 
               {/* Member Button */}
               <button 

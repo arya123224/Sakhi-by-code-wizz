@@ -51,7 +51,7 @@ export const LandingPage = ({ onEnter, onOpenOnboarding }) => {
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none -z-30 bg-cover bg-center bg-no-repeat transition-all duration-1000"
         style={{
-          backgroundImage: 'url(/assets/sanctuary-backdrop.jpg)',
+          backgroundImage: 'url(/assets/sanctuary-soft-sophisticated.jpg)',
           animation: 'sanctuary-grass-breeze 22s ease-in-out infinite alternate',
           transformOrigin: 'bottom center',
           filter: 'saturate(1.22) contrast(1.06) brightness(1.0)',

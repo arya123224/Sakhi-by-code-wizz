@@ -1,25 +1,10 @@
 {
-  "version": 2,
-  "buildCommand": "npm run build",
-  "outputDirectory": "frontend/dist",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm --prefix Frontend install",
+  "buildCommand": "npm --prefix Frontend run build",
+  "outputDirectory": "Frontend/dist",
   "framework": "vite",
   "rewrites": [
-    {
-      "source": "/api/health",
-      "destination": "/api/health"
-    },
-    {
-      "source": "/api/therapist",
-      "destination": "/api/therapist"
-    },
-    {
-      "source": "/api/companion",
-      "destination": "/api/companion"
-    },
-    {
-      "source": "/api/auth/:path*",
-      "destination": "/api/auth?path=:path*"
-    },
     {
       "source": "/(.*)",
       "destination": "/index.html"

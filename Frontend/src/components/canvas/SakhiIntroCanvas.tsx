@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { PaletteId, SAKHI_PALETTES } from '../animation/palettes';
-import { SakhiRig, buildSakhiSceneRig } from '../animation/sakhiSceneBuilder';
+import { PaletteId, SAKHI_PALETTES } from '../../animation/palettes';
+import { SakhiRig, buildSakhiSceneRig } from '../../animation/sakhiSceneBuilder';
 import {
   INTRO_DURATION_SEC,
   IntroPhase,
   computeChoreographyFrame,
-} from '../animation/timeline';
+} from '../../animation/timeline';
 
 export type StageViewMode = 'phone' | 'splash';
 

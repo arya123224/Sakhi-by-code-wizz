@@ -6,8 +6,8 @@ import type {
   BackendConfig,
   FairyScalePreset,
   StardustPreset,
-} from '../types/chat';
-import { validateBackendConfig } from '../utils/chatAdapter';
+} from '../../types/chat';
+import { validateBackendConfig } from '../../utils/chatAdapter';
 
 interface BackendConfigModalProps {
   isOpen: boolean;

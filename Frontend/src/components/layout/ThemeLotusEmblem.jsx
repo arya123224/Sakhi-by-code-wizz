@@ -1,5 +1,5 @@
 import React from 'react';
-import { THEMES } from '../context/ThemeContext';
+import { THEMES } from '../../context/ThemeContext';
 
 /**
  * Pixel-perfect SVG reproduction of the Sakhi Brand Identity Lotus Emblem

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Palette, Check, X, Sparkles } from 'lucide-react';
-import { useTheme, THEMES, THEME_ORDER } from '../context/ThemeContext';
+import { useTheme, THEMES, THEME_ORDER } from '../../context/ThemeContext';
 import { ThemeLotusEmblem } from './ThemeLotusEmblem';
 
 export function ThemeSelector() {

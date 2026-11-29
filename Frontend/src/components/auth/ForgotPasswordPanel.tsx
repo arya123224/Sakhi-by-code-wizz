@@ -8,7 +8,7 @@ import {
   validateResetPasswordForm,
   evaluatePasswordStrength,
   type ResetPasswordFormValues,
-} from '../utils/authLogic';
+} from '../../utils/authLogic';
 
 interface ForgotPasswordPanelProps {
   onBack: () => void;

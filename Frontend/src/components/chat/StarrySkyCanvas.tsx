@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import type { FairyMood, SkyTheme, StardustPreset } from '../types/chat';
+import type { FairyMood, SkyTheme, StardustPreset } from '../../types/chat';
 
 export interface LiveFairyMotion {
   x: number;

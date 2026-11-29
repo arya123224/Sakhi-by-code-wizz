@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, RotateCcw } from 'lucide-react';
-import type { ChatMessage } from '../types/chat';
+import type { ChatMessage } from '../../types/chat';
 
 interface MessageItemProps {
   message: ChatMessage;

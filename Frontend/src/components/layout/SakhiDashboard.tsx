@@ -3,14 +3,14 @@ import {
   Calendar, AlertTriangle, BookOpen, Scale, 
   Heart, Activity, CalendarDays, Palette, User, MessageCircle
 } from 'lucide-react';
-import { PeriodTrackerTab } from './tabs/PeriodTrackerTab';
-import { EmergencySosTab } from './tabs/EmergencySosTab';
-import { TherapistTab } from './tabs/TherapistTab';
-import { FitnessJournalTab } from './tabs/FitnessJournalTab';
-import { DayPlannerTab } from './tabs/DayPlannerTab';
-import { WelfareSchemesTab } from './tabs/WelfareSchemesTab';
-import { LawBookTab } from './tabs/LawBookTab';
-import { ResourceHubTab } from './tabs/ResourceHubTab';
+import { PeriodTrackerTab } from '../tabs/PeriodTrackerTab';
+import { EmergencySosTab } from '../tabs/EmergencySosTab';
+import { TherapistTab } from '../tabs/TherapistTab';
+import { FitnessJournalTab } from '../tabs/FitnessJournalTab';
+import { DayPlannerTab } from '../tabs/DayPlannerTab';
+import { WelfareSchemesTab } from '../tabs/WelfareSchemesTab';
+import { LawBookTab } from '../tabs/LawBookTab';
+import { ResourceHubTab } from '../tabs/ResourceHubTab';
 
 type TabId = 'period' | 'sos' | 'resources' | 'law' | 'welfare' | 'therapist' | 'fitness' | 'planner';
 

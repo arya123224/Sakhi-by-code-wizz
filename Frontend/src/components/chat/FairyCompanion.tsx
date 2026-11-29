@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import type { MutableRefObject } from 'react';
-import type { FairyAnchorTarget, FairyMood, FairyScalePreset, SkyTheme } from '../types/chat';
+import type { FairyAnchorTarget, FairyMood, FairyScalePreset, SkyTheme } from '../../types/chat';
 import {
   getFairyPixelSize,
   getWingCycleSeconds,
   stepFairyPhysics,
   type FairyPhysicsState,
-} from '../utils/fairyFlight';
-import { getFairyPalette } from '../utils/theme';
+} from '../../utils/fairyFlight';
+import { getFairyPalette } from '../../utils/theme';
 import type { LiveFairyMotion } from './StarrySkyCanvas';
 
 interface FairyCompanionProps {

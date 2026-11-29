@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { Mail, ArrowRight, RefreshCw } from 'lucide-react';
-import { confirmSignUp, resendVerificationCode, validateVerificationCode } from '../utils/authLogic';
+import { confirmSignUp, resendVerificationCode, validateVerificationCode } from '../../utils/authLogic';
 
 interface VerificationPanelProps {
   email: string;

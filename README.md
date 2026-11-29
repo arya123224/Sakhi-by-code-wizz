@@ -69,8 +69,18 @@ The frontend combines a tactile glassmorphic design system with real-time **3D W
 
 ```
 sakhi-codewizz/
+├── docs/                       # Project documentation & integration guides
+│   ├── GROQ_INTEGRATION.md     # Groq LLM setup for Dr. Maya
+│   └── PUSH_INSTRUCTIONS.md    # Deployment & push guide
+│
+├── scripts/                    # Application automation & launch scripts
+│   ├── START_SAKHI_COMPLETE.bat# Dual-server launcher (Backend + Frontend)
+│   └── STOP_SAKHI.bat          # Clean server shutdown script
+│
 ├── Backend/                    # Node.js + Express + Prisma API
 │   ├── prisma/                 # Database schema & migrations (SQLite / PostgreSQL)
+│   ├── scripts/                # Backend utilities (sync-schemes.mjs, START_BACKEND.bat)
+│   ├── tests/                  # Integration tests & test HTML pages
 │   ├── src/
 │   │   ├── config/             # Zod environment variable parsing
 │   │   ├── lib/                # Crypto (AES-256-GCM), errors, dates, Prisma client
@@ -90,16 +100,22 @@ sakhi-codewizz/
 │   │   ├── routes/             # Unified API route registry
 │   │   ├── app.ts              # Express configuration, Helmet, CORS, Rate limiting
 │   │   └── server.ts           # Server bootstrap
-│   ├── sync-schemes.mjs        # Hugging Face dataset synchronization
 │   ├── docker-compose.yml      # Optional PostgreSQL database
 │   └── package.json
 │
 ├── Frontend/                   # React 19 + Vite 8 + Three.js Client
+│   ├── scripts/                # Frontend launchers (START_FRONTEND.bat)
 │   ├── src/
 │   │   ├── animation/          # Custom procedural geometry & animation palettes
 │   │   ├── assets/             # Images, artwork, and branding
-│   │   ├── components/         # 3D cards, Auth, Sanctuary stage, Dashboard
-│   │   │   └── tabs/           # Period, SOS, Welfare, Dr. Maya, Law Book, Planner
+│   │   ├── components/         # Organized component system:
+│   │   │   ├── auth/           # Login, Signup, Verification, Forgot Password
+│   │   │   ├── chat/           # Chat composer, Fairy companion, Message items
+│   │   │   ├── canvas/         # 3D stage, Sanctuary view, Wordmark reveal
+│   │   │   ├── layout/         # Dashboard, Navbar, Landing, Onboarding, Theme
+│   │   │   ├── tabs/           # Period, SOS, Welfare, Dr. Maya, Law Book, Planner
+│   │   │   ├── 3d/             # Magnetic button, Login card, Animated text
+│   │   │   └── index.ts        # Unified component barrel exports
 │   │   ├── config/             # AWS Amplify configuration
 │   │   ├── context/            # Theme context
 │   │   ├── data/               # Static laws, resources, and welfare data
@@ -111,8 +127,8 @@ sakhi-codewizz/
 │   ├── vite.config.ts          # Vite configuration with API proxy to port 3001
 │   └── package.json
 │
-├── START_SAKHI_COMPLETE.bat    # Windows one-click startup script
-├── STOP_SAKHI.bat              # Windows clean shutdown script
+├── START_SAKHI_COMPLETE.bat    # Windows one-click startup shortcut
+├── STOP_SAKHI.bat              # Windows clean shutdown shortcut
 └── README.md                   # Project documentation
 ```
 

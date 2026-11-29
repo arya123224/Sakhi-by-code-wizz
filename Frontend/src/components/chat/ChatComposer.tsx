@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { FormEvent, KeyboardEvent, RefObject } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
-import type { SkyTheme } from '../types/chat';
+import type { SkyTheme } from '../../types/chat';
 
 interface ChatComposerProps {
   value: string;

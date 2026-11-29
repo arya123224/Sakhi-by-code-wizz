@@ -12,7 +12,7 @@ import {
   validateSignupForm,
   type SakhiUser,
   type ValidationErrors,
-} from '../utils/authLogic';
+} from '../../utils/authLogic';
 
 export type AuthMode = 'login' | 'signup' | 'forgot';
 

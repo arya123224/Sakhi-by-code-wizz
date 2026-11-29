@@ -13,7 +13,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "sync:schemes": "node scripts/sync-schemes.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.19.0",

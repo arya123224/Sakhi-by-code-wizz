@@ -3,7 +3,7 @@ import { AnimatePresence } from 'motion/react';
 import { AuthExperience, type AuthMode } from './AuthExperience';
 import { VerificationPanel } from './VerificationPanel';
 import { ForgotPasswordPanel } from './ForgotPasswordPanel';
-import { confirmSignUp, resendVerificationCode, type SakhiUser } from '../utils/authLogic';
+import { confirmSignUp, resendVerificationCode, type SakhiUser } from '../../utils/authLogic';
 
 type AuthFlow = 'auth' | 'verification' | 'forgot-password' | 'reset-success';
 

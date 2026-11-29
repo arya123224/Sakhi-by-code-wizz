@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { IntroAnimation } from './pages/IntroAnimation';
 import { ChatbotInterface } from './pages/ChatbotInterface';
-import { LandingPage } from './components/LandingPage';
-import { SakhiDashboard } from './components/SakhiDashboard';
-import { OnboardingFlip } from './components/OnboardingFlip';
-import { PlatinumCinemaStage } from './components/PlatinumCinemaStage';
-import { SakhiWordmarkReveal } from './components/SakhiWordmarkReveal';
-import { AuthExperience } from './components/AuthExperience';
+import { LandingPage } from './components/layout/LandingPage';
+import { SakhiDashboard } from './components/layout/SakhiDashboard';
+import { OnboardingFlip } from './components/layout/OnboardingFlip';
+import { PlatinumCinemaStage } from './components/canvas/PlatinumCinemaStage';
+import { SakhiWordmarkReveal } from './components/canvas/SakhiWordmarkReveal';
+import { AuthExperience } from './components/auth/AuthExperience';
 import { signOut, tryRestoreSession, type SakhiUser } from './utils/authLogic';
 import { AnimatePresence, motion } from 'motion/react';
 import { Pause, Play, RotateCcw, MessageCircle, X } from 'lucide-react';

@@ -6,7 +6,7 @@ import {
   saveReflection,
   type SakhiReflection,
   type SakhiUser,
-} from '../utils/authLogic';
+} from '../../utils/authLogic';
 
 interface SanctuaryViewProps {
   user: SakhiUser;

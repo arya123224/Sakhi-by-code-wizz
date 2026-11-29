@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Moon, Plus, SlidersHorizontal, Sun } from 'lucide-react';
-import { BackendConfigModal } from '../components/BackendConfigModal';
-import { ChatComposer } from '../components/ChatComposer';
-import { FairyCompanion } from '../components/FairyCompanion';
-import { MessageItem } from '../components/MessageItem';
-import { StarrySkyCanvas, type LiveFairyMotion } from '../components/StarrySkyCanvas';
+import { BackendConfigModal } from '../components/chat/BackendConfigModal';
+import { ChatComposer } from '../components/chat/ChatComposer';
+import { FairyCompanion } from '../components/chat/FairyCompanion';
+import { MessageItem } from '../components/chat/MessageItem';
+import { StarrySkyCanvas, type LiveFairyMotion } from '../components/chat/StarrySkyCanvas';
 import type {
   AppearanceConfig,
   BackendConfig,

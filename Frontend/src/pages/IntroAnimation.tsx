@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PaletteId, SAKHI_PALETTES } from '../animation/palettes';
 import { IntroPhase } from '../animation/timeline';
-import { SakhiIntroCanvas, StageViewMode } from '../components/SakhiIntroCanvas';
+import { SakhiIntroCanvas, StageViewMode } from '../components/canvas/SakhiIntroCanvas';
 
 interface IntroAnimationProps {
   onComplete: () => void;

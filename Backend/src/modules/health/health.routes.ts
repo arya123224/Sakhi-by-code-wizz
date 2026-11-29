@@ -30,10 +30,10 @@ router.get('/timeline', asyncHandler(async (req, res) => {
     preferences?.wearableData ? prisma.wearableDailySummary.findMany({ where: { userId, date: { gte: from, lte: to } }, orderBy: { date: 'desc' } }) : Promise.resolve([]),
   ]);
   res.json({ timeline: [
-    ...cycle.map((entry) => ({ kind: 'cycle', date: entry.date.toISOString().slice(0, 10), data: { flow: entry.flow, mood: entry.mood, symptoms: entry.symptoms, notes: entry.notes } })),
-    ...wellness.map((entry) => ({ kind: 'wellness', date: entry.date.toISOString().slice(0, 10), data: { waterGlasses: entry.waterGlasses, stepCount: entry.stepCount, stepGoal: entry.stepGoal, sleepMinutes: entry.sleepMinutes, mood: entry.mood, notes: entry.notes } })),
-    ...workouts.map((entry) => ({ kind: 'workout', date: entry.date.toISOString().slice(0, 10), data: { type: entry.type, durationMinutes: entry.durationMinutes, intensity: entry.intensity, moodAfter: entry.moodAfter, notes: entry.notes } })),
-    ...wearable.map((entry) => ({ kind: 'wearable', date: entry.date.toISOString().slice(0, 10), data: { provider: entry.provider, steps: entry.steps, sleepMinutes: entry.sleepMinutes, restingHeartRate: entry.restingHeartRate, sourceUpdatedAt: entry.sourceUpdatedAt } })),
+    ...cycle.map((entry: any) => ({ kind: 'cycle', date: entry.date.toISOString().slice(0, 10), data: { flow: entry.flow, mood: entry.mood, symptoms: entry.symptoms, notes: entry.notes } })),
+    ...wellness.map((entry: any) => ({ kind: 'wellness', date: entry.date.toISOString().slice(0, 10), data: { waterGlasses: entry.waterGlasses, stepCount: entry.stepCount, stepGoal: entry.stepGoal, sleepMinutes: entry.sleepMinutes, mood: entry.mood, notes: entry.notes } })),
+    ...workouts.map((entry: any) => ({ kind: 'workout', date: entry.date.toISOString().slice(0, 10), data: { type: entry.type, durationMinutes: entry.durationMinutes, intensity: entry.intensity, moodAfter: entry.moodAfter, notes: entry.notes } })),
+    ...wearable.map((entry: any) => ({ kind: 'wearable', date: entry.date.toISOString().slice(0, 10), data: { provider: entry.provider, steps: entry.steps, sleepMinutes: entry.sleepMinutes, restingHeartRate: entry.restingHeartRate, sourceUpdatedAt: entry.sourceUpdatedAt } })),
   ].sort((a, b) => b.date.localeCompare(a.date)) });
 }));
 

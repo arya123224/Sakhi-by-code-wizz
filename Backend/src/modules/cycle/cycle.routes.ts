@@ -43,7 +43,7 @@ router.get('/logs', asyncHandler(async (req, res) => {
   const from = typeof req.query.from === 'string' ? asDate(dateString.parse(req.query.from)) : new Date('1900-01-01T00:00:00.000Z');
   const to = typeof req.query.to === 'string' ? asDate(dateString.parse(req.query.to)) : new Date('2999-12-31T00:00:00.000Z');
   const logs = await prisma.cycleLog.findMany({ where: { userId: req.user!.id, date: { gte: from, lte: to } }, orderBy: { date: 'desc' } });
-  res.json({ logs: logs.map((log) => ({ ...log, date: log.date.toISOString().slice(0, 10), symptoms: JSON.parse(log.symptoms as string || '[]') })) });
+  res.json({ logs: logs.map((log: any) => ({ ...log, date: log.date.toISOString().slice(0, 10), symptoms: JSON.parse(log.symptoms as string || '[]') })) });
 }));
 
 router.put('/logs/:date', validateBody(logSchema), asyncHandler(async (req, res) => {

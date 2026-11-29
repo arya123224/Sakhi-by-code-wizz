@@ -44,7 +44,7 @@ router.put('/daily/:date', validateBody(dailySchema), asyncHandler(async (req, r
 
 router.get('/workouts', asyncHandler(async (req, res) => {
   const workouts = await prisma.workout.findMany({ where: { userId: req.user!.id }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take: 100 });
-  res.json({ workouts: workouts.map((workout) => ({ ...workout, date: workout.date.toISOString().slice(0, 10) })) });
+  res.json({ workouts: workouts.map((workout: any) => ({ ...workout, date: workout.date.toISOString().slice(0, 10) })) });
 }));
 
 router.post('/workouts', validateBody(workoutSchema), asyncHandler(async (req, res) => {

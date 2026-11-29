@@ -26,7 +26,7 @@ export async function generateSiaReply(
       throw new AppError(409, 'SAVED_CONTEXT_NOT_ENABLED', 'Saved context is not enabled for this account.');
     }
     const memories = await prisma.healthMemory.findMany({ where: { userId }, orderBy: { updatedAt: 'desc' }, take: 20 });
-    approvedMemory = memories.map((item) => `${item.category}: ${decryptSensitiveValue(item.encryptedValue)}`).join('\n');
+    approvedMemory = memories.map((item: any) => `${item.category}: ${decryptSensitiveValue(item.encryptedValue)}`).join('\n');
   }
 
   const transcript = [...history.slice(-8), { role: 'user' as const, content: message }]

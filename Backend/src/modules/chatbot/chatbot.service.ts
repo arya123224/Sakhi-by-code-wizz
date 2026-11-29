@@ -29,8 +29,8 @@ export async function handleChatRequest(body: any): Promise<any> {
     // STEP 1: FETCH REAL-TIME WEARABLE VITALS (if user_id available)
     // ============================================================================
     let vitalsContext = '';
-    let clinicalAssessment = null;
-    let vitalSnapshot = null;
+    let clinicalAssessment: any = null;
+    let vitalSnapshot: any = null;
 
     // Try to get user_id from various sources
     const userId = body.user_id || body.userId || body.external_user_id;

@@ -18,5 +18,5 @@ export async function retrieveEvidence(query: string): Promise<EvidencePassage[]
     take: 5,
   });
 
-  return chunks.map((chunk) => ({ ...chunk.source, content: chunk.content }));
+  return chunks.map((chunk: any) => ({ ...chunk.source, content: chunk.content }));
 }

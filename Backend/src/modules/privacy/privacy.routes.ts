@@ -51,7 +51,7 @@ router.get('/memory', asyncHandler(async (req, res) => {
   const preferences = await prisma.privacySettings.findUnique({ where: { userId: req.user!.id } });
   if (!preferences?.healthMemory) throw new AppError(403, 'MEMORY_CONSENT_REQUIRED', 'Health memory is not enabled.');
   const rows = await prisma.healthMemory.findMany({ where: { userId: req.user!.id }, orderBy: { createdAt: 'desc' } });
-  res.json({ memories: rows.map((row) => ({ id: row.id, category: row.category, value: decryptSensitiveValue(row.encryptedValue), createdAt: row.createdAt })) });
+  res.json({ memories: rows.map((row: any) => ({ id: row.id, category: row.category, value: decryptSensitiveValue(row.encryptedValue), createdAt: row.createdAt })) });
 }));
 
 router.post('/memory', validateBody(memorySchema), asyncHandler(async (req, res) => {

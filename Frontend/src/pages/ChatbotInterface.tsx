@@ -54,14 +54,39 @@ function toRectBox(el: HTMLElement | null): RectBox | null {
   };
 }
 
+const SAKHI_SIA_CHAT_KEY = 'sakhi_sia_chat_history';
+
 export function ChatbotInterface() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const saved = window.localStorage.getItem(SAKHI_SIA_CHAT_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // Storage access error
+    }
+    return [];
+  });
   const [draft, setDraft] = useState('');
   const [composerFocused, setComposerFocused] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [fairyMood, setFairyMood] = useState<FairyMood>('idle');
   const [focusedMessageId, setFocusedMessageId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (messages.length > 0) {
+        window.localStorage.setItem(SAKHI_SIA_CHAT_KEY, JSON.stringify(messages));
+      } else {
+        window.localStorage.removeItem(SAKHI_SIA_CHAT_KEY);
+      }
+    } catch {
+      // Storage access error
+    }
+  }, [messages]);
 
   const [backendConfig, setBackendConfig] = useState<BackendConfig>(DEFAULT_BACKEND_CONFIG);
   const [appearance, setAppearance] = useState<AppearanceConfig>(DEFAULT_APPEARANCE);
@@ -384,6 +409,11 @@ export function ChatbotInterface() {
     clearStreamingTimer();
     setIsGenerating(false);
     setMessages([]);
+    try {
+      window.localStorage.removeItem(SAKHI_SIA_CHAT_KEY);
+    } catch {
+      // Storage access error
+    }
     setDraft('');
     setFocusedMessageId(null);
     setFairyMood('idle');

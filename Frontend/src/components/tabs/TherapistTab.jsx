@@ -1,17 +1,45 @@
-import React, { useState } from 'react';
-import { Heart, MessageCircle, Sparkles, Moon, Sun, Coffee, Smile, Send } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Heart, MessageCircle, Sparkles, Moon, Sun, Coffee, Smile, Send, RotateCcw } from 'lucide-react';
+
+const SAKHI_MAYA_CHAT_KEY = 'sakhi_dr_maya_chat_history';
+
+const DEFAULT_MAYA_WELCOME = {
+  type: 'therapist',
+  text: "Hello! I'm Dr. Maya, your clinical AI wellness companion. I'm here to listen, diagnose symptoms, and support your physical and emotional wellbeing. How are you feeling today?",
+  time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+};
 
 export const TherapistTab = () => {
-  const [messages, setMessages] = useState([
-    {
-      type: 'therapist',
-      text: "Hello! I'm Dr. Maya, your AI wellness companion. I'm here to listen and support you. How are you feeling today?",
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SAKHI_MAYA_CHAT_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn('Failed to load Maya chat history:', e);
     }
-  ]);
+    return [DEFAULT_MAYA_WELCOME];
+  });
   const [input, setInput] = useState('');
   const [mood, setMood] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SAKHI_MAYA_CHAT_KEY, JSON.stringify(messages));
+    } catch (e) {
+      console.warn('Failed to save Maya chat history:', e);
+    }
+  }, [messages]);
+
+  const handleClearChat = () => {
+    try {
+      localStorage.removeItem(SAKHI_MAYA_CHAT_KEY);
+    } catch (e) {}
+    setMessages([DEFAULT_MAYA_WELCOME]);
+  };
 
   const moodOptions = [
     { emoji: '😊', label: 'Happy', color: 'bg-yellow-100 hover:bg-yellow-200 border-yellow-300' },
@@ -205,12 +233,23 @@ export const TherapistTab = () => {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Header */}
-      <div className="text-center space-y-2">
-        <div className="flex items-center justify-center gap-2 text-purple-600">
-          <Heart className="w-6 h-6" />
-          <h2 className="text-2xl font-bold">Dr. Maya AI - Your Wellness Companion</h2>
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white/70 backdrop-blur-md p-5 rounded-3xl border border-purple-100 shadow-sm">
+        <div className="space-y-1 text-center sm:text-left">
+          <div className="flex items-center justify-center sm:justify-start gap-2 text-purple-600">
+            <Heart className="w-6 h-6 text-pink-500" />
+            <h2 className="text-2xl font-bold">Dr. Maya AI - Clinical Wellness Doctor</h2>
+          </div>
+          <p className="text-gray-600 text-sm">Evidence-based clinical triage, symptom diagnostics & hormonal support</p>
         </div>
-        <p className="text-gray-600">A safe, confidential space for your mental wellbeing</p>
+        <button
+          type="button"
+          onClick={handleClearChat}
+          className="text-xs px-4 py-2.5 rounded-2xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold flex items-center gap-2 transition-all shadow-sm hover:shadow cursor-pointer"
+          title="Start fresh consultation"
+        >
+          <RotateCcw className="w-3.5 h-3.5 text-purple-600" />
+          <span>New Consultation</span>
+        </button>
       </div>
 
       {/* Mood Check-in */}

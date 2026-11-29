@@ -119,8 +119,7 @@ export const LandingPage = ({ onEnter, onOpenOnboarding }) => {
           />
           <div>
             <span
-              style={{ textShadow: '0 1px 3px rgba(255,255,255,0.8)' }}
-              className="font-serif-heading font-extrabold text-2xl bg-gradient-to-r from-pink-600 via-rose-600 to-fuchsia-700 bg-clip-text text-transparent"
+              className="font-serif-heading font-extrabold text-2xl text-pink-600"
             >
               Sakhi
             </span>
@@ -132,8 +131,6 @@ export const LandingPage = ({ onEnter, onOpenOnboarding }) => {
 
         <button
           onClick={() => {
-            console.log('🔥 BUTTON CLICKED!');
-            alert('Button clicked! Transitioning...');
             onEnter();
           }}
           style={{ position: 'relative', zIndex: 9999 }}
@@ -183,11 +180,10 @@ export const LandingPage = ({ onEnter, onOpenOnboarding }) => {
             </div>
 
             <h1
-              style={{ textShadow: '0 2px 14px rgba(255, 255, 255, 0.7), 0 1px 2px rgba(0,0,0,0.1)' }}
               className="font-serif-heading text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.15] mb-5"
             >
               Your Health, Safety & <br />
-              <span className="bg-gradient-to-r from-pink-600 via-rose-500 to-fuchsia-600 bg-clip-text text-transparent">
+              <span className="text-pink-600">
                 Sisterhood in One Place
               </span>
             </h1>
@@ -775,7 +771,7 @@ export const LandingPage = ({ onEnter, onOpenOnboarding }) => {
 
               <h2 className="text-2xl sm:text-4xl font-serif-heading font-extrabold text-slate-900 leading-tight mb-4">
                 Why Sakhi is Made by{' '}
-                <span className="bg-gradient-to-r from-pink-600 via-rose-500 to-purple-600 bg-clip-text text-transparent">
+                <span className="text-pink-600">
                   CODE WIZZ
                 </span>
               </h2>

@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "tsx server.ts",
-    "test": "tsx --test src/utils/authLogic.test.ts src/utils/backdropMath.test.ts src/utils/gateTransition.test.ts src/utils/scrollChoreography.test.ts src/utils/showcaseChoreography.test.ts src/utils/theme.test.ts",
+    "test": "tsx --test src/utils/authLogic.test.ts src/utils/backdropMath.test.ts src/utils/gateTransition.test.ts src/utils/scrollChoreography.test.ts src/utils/showcaseChoreography.test.ts src/utils/theme.test.ts src/utils/chatAdapter.test.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

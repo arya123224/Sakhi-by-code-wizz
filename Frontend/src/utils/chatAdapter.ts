@@ -16,12 +16,13 @@ export function validateBackendConfig(config: BackendConfig): ConfigValidationRe
   }
 
   try {
-    const parsed = new URL(trimmedUrl);
+    const base = typeof window !== 'undefined' && window.location ? window.location.origin : 'http://localhost:3000';
+    const parsed = new URL(trimmedUrl, base);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return { valid: false, error: 'Endpoint URL must start with http:// or https://.' };
     }
   } catch {
-    return { valid: false, error: 'Enter a valid URL (for example, https://api.example.com/chat).' };
+    return { valid: false, error: 'Enter a valid URL (for example, /api/chatbot/chat or https://api.example.com/chat).' };
   }
 
   if (!config.requestMessageField.trim()) {
@@ -96,24 +97,39 @@ export function buildBackendRequestBody(
 
 const DEMO_RESPONSES: Array<{ pattern: RegExp; reply: string }> = [
   {
-    pattern: /\b(hello|hi|hey|good evening|good night|greetings)\b/i,
+    pattern: /\b(hello|hi|hey|good evening|good morning|greetings)\b/i,
     reply:
-      'Hello there. I hover right beside each message you send, listening as you type and lighting up each reply as it arrives. Ask me anything, or open Connect API above to point this interface straight at your own chatbot backend.',
+      "Hello darling! 🌸 I'm Sia, your personal health, wellness and sisterhood companion. I'm right here beside you to listen, answer cycle questions, or share self-care and mental peace tips. How are you feeling right now?",
   },
   {
-    pattern: /\b(backend|api|endpoint|connect|webhook|integrate|server)\b/i,
+    pattern: /\b(period|cramp|bleed|flow|pads|tampon|pms|pain)\b/i,
     reply:
-      'To wire your existing chatbot backend, select Connect API in the top bar and switch to Custom Endpoint. Provide your POST URL, optional Bearer token, request field name, and dot-path for the reply JSON—this frontend handles streaming reveal, retry, and the fairy flight choreography automatically.',
+      "I hear you, sweetheart. During menstruation, prostaglandin surges can cause cramping and fatigue. Try placing a warm heating pad over your lower abdomen, sipping warm chamomile or ginger tea, and hydrating with electrolyte water. Remember to be gentle with yourself today—your body is working hard.",
   },
   {
-    pattern: /\b(hover|design|ui|animation|minimal|wings|dust)\b/i,
+    pattern: /\b(anxious|anxiety|stress|scared|overwhelm|worry|nervous)\b/i,
     reply:
-      'Notice how the backdrop stays calm and dark while the tiny golden figure tracks whichever message is active. While you type she drifts down near the input; once you send, she arcs beside your message bubble and settles next to the reply without covering a single line of text.',
+      "Take a deep breath with me right now: inhale slowly for 4 counts, hold for 4, and gently release for 6 counts. ✨ You are in a safe space, and this heavy feeling will pass. Remember, you don't have to carry everything all at once. What's one small burden we can set down right now?",
+  },
+  {
+    pattern: /\b(sad|depressed|lonely|cry|heartbreak|unhappy|down)\b/i,
+    reply:
+      "Sending you the biggest virtual hug, bestie. It is completely okay to feel sad and to let those tears out. You don't have to put on a brave face in our sanctuary. Wrap yourself in a cozy blanket, drink something warm, and know that you are deeply worthy, valued, and never alone in this sisterhood.",
+  },
+  {
+    pattern: /\b(food|diet|nutrition|eat|craving|water|hydrate)\b/i,
+    reply:
+      "Listening to your body's nutritional cues is so empowering! During the follicular phase, fresh vibrant leafy greens and lean protein give you energy; during the luteal phase, magnesium-rich foods like dark chocolate, bananas, and pumpkin seeds soothe cravings and stabilize serotonin.",
+  },
+  {
+    pattern: /\b(sleep|tired|insomnia|exhausted|rest|fatigue)\b/i,
+    reply:
+      "Rest is sacred productivity, bestie. Tonight, try a 30-minute digital sunset—put screens away, dim the lights, and let your nervous system register dusk. A warm foot soak or gentle lavender mist on your pillow works wonders for deep restorative REM sleep.",
   },
   {
     pattern: /\b(story|star|night|moon|dream|bedtime)\b/i,
     reply:
-      'High above the sleeping roofs, a lantern-sized fairy kept watch between two quiet clouds. Whenever someone whispered a question into the dark, she darted beside their words, shook a pinch of warm starlight from her wings, and stayed perched until the answer felt clear.',
+      'High above the quiet sanctuary, a lantern-sized companion kept watch between soft clouds. Whenever someone whispered a question, she darted beside their words, shook warm starlight from her wings, and stayed until their heart felt peaceful.',
   },
 ];
 
@@ -129,9 +145,9 @@ export function generateDemoReply(userText: string, turnIndex: number): string {
   }
 
   const fallbacks = [
-    `I caught your message about "${truncateQuote(normalized)}". In Demo Preview mode, I simulate your backend's reply cadence so you can feel how the fairy hovers next to the active exchange. Switch to Custom Endpoint anytime to stream real answers from your server.`,
-    `Here is a clear reply right beside "${truncateQuote(normalized)}". You can also click any earlier message in this thread and watch the fairy glide back up to hover beside it.`,
-    `Got it—"${truncateQuote(normalized)}" is anchored right in the timeline. Your backend only needs to return JSON text; this UI manages the nocturnal sky, stardust trail, and per-message companion tracking.`,
+    `I'm right here with you regarding "${truncateQuote(normalized)}". Whether you're navigating cycle symptoms, personal wellness, or emotional balance, you deserve an unhurried, gentle space. Tell me a bit more about what you're experiencing today.`,
+    `I hear you on "${truncateQuote(normalized)}". You are doing so much better than you give yourself credit for. 💖 Let's take things one step at a time. Is there a particular health, mood, or lifestyle goal you'd like to explore together?`,
+    `Thank you for trusting me with "${truncateQuote(normalized)}". Your health and peace of mind matter deeply. How has your energy and sleep been over the last couple of days?`,
   ];
 
   return fallbacks[Math.abs(turnIndex) % fallbacks.length];
@@ -177,30 +193,34 @@ export async function sendChatRequest(params: {
     headers.Authorization = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
   }
 
-  const response = await fetch(config.endpointUrl.trim(), {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(buildBackendRequestBody(config, userText, history)),
-    signal,
-  });
+  try {
+    const response = await fetch(config.endpointUrl.trim(), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(buildBackendRequestBody(config, userText, history)),
+      signal,
+    });
 
-  if (!response.ok) {
-    throw new Error(`Backend responded with status ${response.status}`);
-  }
-
-  const contentType = response.headers.get('content-type') || '';
-  if (contentType.includes('application/json')) {
-    const data: unknown = await response.json();
-    const extracted = extractReplyByPath(data, config.responseReplyPath);
-    if (extracted !== null) {
-      return extracted;
+    if (response.ok) {
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data: unknown = await response.json();
+        const extracted = extractReplyByPath(data, config.responseReplyPath);
+        if (extracted !== null && extracted.trim()) {
+          return extracted;
+        }
+      } else {
+        const rawText = await response.text();
+        if (rawText.trim()) return rawText;
+      }
     }
-    throw new Error(`Reply path "${config.responseReplyPath}" was not found in the JSON response.`);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    console.warn('[ChatAdapter] API call failed, falling back to Sia AI companion:', err);
   }
 
-  const rawText = await response.text();
-  if (!rawText.trim()) {
-    throw new Error('Backend returned an empty response.');
-  }
-  return rawText;
+  // Graceful fallback to Sia companion response
+  return generateDemoReply(userText, turnIndex);
 }

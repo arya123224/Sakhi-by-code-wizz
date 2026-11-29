@@ -4,8 +4,8 @@ import { z } from 'zod';
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3001),
-  APP_ORIGINS: z.string().default('http://localhost:3000'),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  APP_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3001,http://localhost:5173,https://sakhi-codewizz.vercel.app'),
+  DATABASE_URL: z.string().optional().default('postgresql://postgres:postgres@localhost:5432/sakhi?schema=public'),
   SESSION_COOKIE_NAME: z.string().default('sakhi_session'),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(14),
   COOKIE_SECURE: z.string().default('false'),

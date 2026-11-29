@@ -1,34 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Search, Filter, X, ExternalLink, FileText, Building2, MapPin, Users, Calendar } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-
-interface GovernmentScheme {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  ministry: string | null;
-  department: string | null;
-  state: string;
-  category: string;
-  beneficiaryType: string;
-  benefits: string;
-  eligibilityText: string;
-  applicationProcess: string;
-  documentsRequired: string;
-  applyUrl: string | null;
-  officialUrl: string | null;
-  eligibilityAgeMin: number | null;
-  eligibilityAgeMax: number | null;
-  eligibilityGender: string;
-  eligibilityCaste: string[];
-  eligibilityIncomeMax: number | null;
-  eligibilityResidence: string;
-  eligibilityState: string[];
-  eligibilityDisability: boolean;
-  eligibilityBpl: boolean;
-  scrapedAt: string;
-}
+import { CURATED_GOVERNMENT_SCHEMES, type GovernmentScheme } from '../../data/curatedSchemes';
 
 interface SchemeFilters {
   state?: string;
@@ -72,11 +45,37 @@ export function WelfareSchemesTab() {
     fetchSchemes();
   }, [filters]);
 
+  const getFilteredCuratedSchemes = () => {
+    return CURATED_GOVERNMENT_SCHEMES.filter(scheme => {
+      if (filters.state && filters.state !== 'All States') {
+        const stateMatch = scheme.state.toLowerCase() === filters.state.toLowerCase() ||
+          scheme.state.toLowerCase() === 'central' ||
+          scheme.eligibilityState.some(s => s.toLowerCase() === filters.state?.toLowerCase());
+        if (!stateMatch) return false;
+      }
+      if (filters.category && filters.category !== 'All Categories') {
+        if (scheme.category.toLowerCase() !== filters.category.toLowerCase()) return false;
+      }
+      if (filters.gender && filters.gender !== 'all') {
+        if (scheme.eligibilityGender !== 'all' && scheme.eligibilityGender !== filters.gender) return false;
+      }
+      if (filters.search) {
+        const query = filters.search.toLowerCase();
+        const textMatch = scheme.name.toLowerCase().includes(query) ||
+          scheme.description.toLowerCase().includes(query) ||
+          scheme.benefits.toLowerCase().includes(query);
+        if (!textMatch) return false;
+      }
+      return true;
+    });
+  };
+
   const fetchSchemes = async () => {
     setLoading(true);
+    let loadedFromApi = false;
+
     try {
       const params = new URLSearchParams();
-      
       if (filters.state && filters.state !== 'All States') {
         params.append('state', filters.state);
       }
@@ -89,7 +88,6 @@ export function WelfareSchemesTab() {
       if (filters.search) {
         params.append('search', filters.search);
       }
-      
       params.append('limit', '50');
 
       const response = await fetch(`/api/welfare/schemes?${params}`, {
@@ -98,12 +96,20 @@ export function WelfareSchemesTab() {
 
       if (response.ok) {
         const data = await response.json();
-        setSchemes(data.schemes || []);
-        setTotal(data.total || 0);
+        if (Array.isArray(data.schemes) && data.schemes.length > 0) {
+          setSchemes(data.schemes);
+          setTotal(data.total || data.schemes.length);
+          loadedFromApi = true;
+        }
       }
     } catch (error) {
-      console.error('Failed to fetch schemes:', error);
+      console.warn('Backend schemes API unavailable, falling back to curated catalog:', error);
     } finally {
+      if (!loadedFromApi) {
+        const fallback = getFilteredCuratedSchemes();
+        setSchemes(fallback);
+        setTotal(fallback.length);
+      }
       setLoading(false);
     }
   };

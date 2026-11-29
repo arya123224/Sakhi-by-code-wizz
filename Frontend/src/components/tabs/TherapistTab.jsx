@@ -90,16 +90,21 @@ export const TherapistTab = () => {
       };
       setMessages(prev => [...prev, aiMessage]);
     } catch (err) {
-      console.warn('Backend call failed, using graceful fallback:', err);
-      const responses = [
-        "Thank you for sharing that with me. It takes courage to express your feelings. Can you tell me more about what's on your mind?",
-        "I hear you, and your feelings are completely valid. Remember, it's okay to not be okay sometimes. What would help you feel better right now?",
-        "That sounds challenging. You're taking an important step by talking about it. Have you tried any self-care activities that usually help you?",
-        "I'm here for you. It's important to acknowledge how you're feeling. Would you like to explore some coping strategies together?",
-      ];
+      console.warn('Backend call failed, using graceful clinical fallback:', err);
+      const query = userText.toLowerCase();
+      let reply = "I hear you, and your feelings are completely valid. It takes courage to open up. What would help you feel supported right now?";
+      if (/\b(anxi|panic|stress|overwhelm|scared|nervous)\b/i.test(query)) {
+        reply = "Anxiety can feel deeply overwhelming in your body. Let's do a quick somatic ground together: Take a slow breath in for 4 seconds, hold for 4, and sigh out for 6 seconds. You are safe here in our sanctuary. What is feeling heaviest on your mind right now?";
+      } else if (/\b(period|cramp|bleed|flow|pms|pain)\b/i.test(query)) {
+        reply = "Menstrual cramps and hormonal shifts can be physically and emotionally draining. Applying gentle heat to your lower abdomen, hydrating with warm water, and resting your pelvic muscles can offer genuine relief. How intense is the discomfort right now on a scale of 1 to 10?";
+      } else if (/\b(sad|depress|crying|lonely|heartbreak)\b/i.test(query)) {
+        reply = "I'm holding space for you. It is completely okay to feel sad, and you don't have to carry this burden alone. Please be gentle with yourself today. Would you like to talk more about what triggered these feelings?";
+      } else if (/\b(sleep|tired|insomnia|exhausted)\b/i.test(query)) {
+        reply = "Restorative sleep is vital for your emotional and hormonal balance. Try dimming screens 30 minutes before bed, practicing gentle progressive relaxation, and letting your mind release today's worries. What usually helps you unwind?";
+      }
       const aiMessage = {
         type: 'therapist',
-        text: responses[Math.floor(Math.random() * responses.length)],
+        text: reply,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       setMessages(prev => [...prev, aiMessage]);

@@ -26,7 +26,9 @@ const STARTER_PROMPTS = [
 
 const DEFAULT_BACKEND_CONFIG: BackendConfig = {
   mode: 'custom',
-  endpointUrl: (import.meta.env.VITE_API_URL || 'http://localhost:3001/api') + '/chatbot/chat',
+  endpointUrl: import.meta.env.VITE_API_URL
+    ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/chatbot/chat`
+    : '/api/chatbot/chat',
   authToken: '',
   requestMessageField: 'message',
   responseReplyPath: 'reply',

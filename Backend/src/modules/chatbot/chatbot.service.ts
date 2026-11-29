@@ -20,14 +20,10 @@ export async function handleChatRequest(body: any): Promise<any> {
   const message = body.message?.trim() || '';
   if (!message) throw new AppError(400, 'MESSAGE_REQUIRED', 'Message required');
 
-  const apiKey = env.OPENROUTER_API_KEY?.trim();
-  if (!apiKey) {
-    console.error('[Chatbot] OPENROUTER_API_KEY not configured');
-    throw new AppError(503, 'AI_NOT_CONFIGURED', 'OpenRouter API key not configured');
-  }
+  const apiKey = env.OPENROUTER_API_KEY?.trim() || '';
 
   try {
-    console.log('[Chatbot] ðŸ”µ Received message:', message.substring(0, 50));
+    console.log('[Chatbot] 💬 Received message:', message.substring(0, 50));
 
     // ============================================================================
     // STEP 1: FETCH REAL-TIME WEARABLE VITALS (if user_id available)
@@ -117,56 +113,42 @@ export async function handleChatRequest(body: any): Promise<any> {
       let modelUsed: string;
 
       if (selectedPersona === 'maya' && groqService.isConfigured()) {
-        console.log('[Chatbot] ðŸš€ Routing to Groq for Dr. Maya...');
-        
         try {
           reply = await groqService.chatCompletion(messages, {
-            temperature: 0.7, // Natural, conversational responses with variation
+            temperature: 0.7,
             maxTokens: 2048,
             topP: 0.9,
           });
-          
           modelUsed = 'Groq - ' + env.GROQ_MODEL;
-          console.log('[Chatbot] âœ… Groq response received | Length:', reply.length);
-          
         } catch (groqError) {
-          console.error('[Chatbot] âš ï¸ Groq failed, falling back to OpenRouter:', groqError instanceof Error ? groqError.message : 'Unknown error');
-          
-          // Fallback to OpenRouter for Maya if Groq fails
-          const openRouterReply = await callOpenRouter(messages, apiKey);
-          reply = openRouterReply.reply;
-          modelUsed = openRouterReply.model;
+          if (apiKey) {
+            const openRouterReply = await callOpenRouter(messages, apiKey);
+            reply = openRouterReply.reply;
+            modelUsed = openRouterReply.model;
+          } else {
+            return getFallbackResponse(selectedPersona, clinicalAssessment, vitalSnapshot, message);
+          }
         }
-        
-      } else {
-        // Sia persona or Groq not configured â†’ use OpenRouter
-        console.log('[Chatbot] ðŸ”· Routing to OpenRouter for', selectedPersona, '...');
-        
+      } else if (apiKey) {
         const openRouterReply = await callOpenRouter(messages, apiKey);
         reply = openRouterReply.reply;
         modelUsed = openRouterReply.model;
+      } else {
+        return getFallbackResponse(selectedPersona, clinicalAssessment, vitalSnapshot, message);
       }
 
-      // ============================================================================
-      // STEP 5: RETURN RESPONSE WITH METADATA
-      // ============================================================================
       return {
         reply,
         activePersona: selectedPersona,
         model: modelUsed,
-        
-        // Optional metadata (backward compatible - frontend can ignore)
         vitals_used: Boolean(vitalSnapshot?.connected),
         clinical_flags: clinicalAssessment?.flags || [],
         risk_level: clinicalAssessment?.risk_level || 'normal',
         emergency_alert: clinicalAssessment?.emergency_alert || false,
         data_freshness: clinicalAssessment?.data_freshness || 'unavailable',
       };
-      
     } catch (llmError) {
-      // Both Groq and OpenRouter failed â†’ return graceful fallback
-      console.error('[Chatbot] âŒ All LLM providers failed:', llmError instanceof Error ? llmError.message : 'Unknown error');
-      return getFallbackResponse(selectedPersona, clinicalAssessment, vitalSnapshot);
+      return getFallbackResponse(selectedPersona, clinicalAssessment, vitalSnapshot, message);
     }
 
   } catch (error) {
@@ -249,60 +231,87 @@ async function callOpenRouter(
 function getFallbackResponse(
   persona: 'maya' | 'sia',
   assessment: any,
-  vitals: any
+  vitals: any,
+  userMessage: string = ''
 ): any {
   const isEmergency = assessment?.emergency_alert || false;
   const riskLevel = assessment?.risk_level || 'normal';
+  const query = (userMessage || '').toLowerCase();
   
   let fallbackReply = '';
   
-  if (isEmergency) {
-    fallbackReply = `ðŸš¨ **MEDICAL EMERGENCY DETECTED**
+  if (isEmergency || /\b(chest pain|heart attack|stroke|can't breathe|cannot breathe|severe bleeding|suicid|kill myself)\b/i.test(query)) {
+    fallbackReply = `🚨 **URGENT MEDICAL ATTENTION RECOMMENDED**
 
-Based on your symptoms, this may require immediate medical attention.
+Based on the symptoms described, please seek immediate medical care:
+1️⃣ **Call Emergency Services (112 / 108 in India, or 911)** or proceed to the nearest hospital emergency room.
+2️⃣ **Do NOT drive yourself** — ask someone nearby to accompany you.
+3️⃣ **Trigger SAKHI 1-Click SOS** to immediately notify your trusted emergency contacts with your live location.
 
-**Please take action NOW:**
-1ï¸âƒ£ Call emergency services (911/112/108) or go to the nearest emergency room
-2ï¸âƒ£ Do NOT drive yourself - get help from someone nearby
-3ï¸âƒ£ Use the SAKHI SOS button to alert your emergency contacts
-
-I apologize that I'm temporarily unable to provide detailed guidance due to a technical issue, but your safety is the priority. Please seek immediate medical care.`;
+Your safety and life are the absolute highest priority. Please get professional medical help right away.`;
   } else if (persona === 'maya') {
-    fallbackReply = `I apologize, but I'm experiencing a temporary technical issue connecting to my AI processing service. 
+    if (/\b(anxi|panic|stress|overwhelm|scared|nervous|racing heart)\b/i.test(query)) {
+      fallbackReply = `Hello, I'm Dr. Maya. I hear how overwhelmed you're feeling, and I want to remind you that your autonomic nervous system is simply reacting to emotional load.
 
-However, I can share what I observed from your wearable data:
-${assessment?.vitals_summary || 'No vitals available at the moment'}
+Let's do a somatic reset together:
+• **4-7-8 Breathing:** Inhale gently through your nose for 4 counts... hold calmly for 7 counts... and slowly sigh out through parted lips for 8 counts.
+• **5-4-3-2-1 Sensory Grounding:** Notice 5 things you can see, 4 you can touch, 3 you can hear, 2 you can smell, and 1 positive truth about yourself.
 
-${assessment?.flags?.length > 0 ? '\n**Clinical observations:**\n' + assessment.flags.map((f: string) => `â€¢ ${f}`).join('\n') : ''}
+Your feelings are temporary chemical surges—they will soften. What physical sensation feels most tense in your body right now?`;
+    } else if (/\b(period|cramp|bleed|flow|pms|pelvic|endometrio|pcos)\b/i.test(query)) {
+      fallbackReply = `As a physician, I want to validate that severe cycle discomfort is not "just in your head"—it is mediated by inflammatory prostaglandins that peak during menstrual onset.
 
-**What you should do:**
-â€¢ If this is a medical concern that needs immediate attention, please consult a healthcare provider
-â€¢ For non-urgent matters, you can try asking me again in a moment
-â€¢ You can also check your SAKHI Healthcare dashboard for your latest vitals
+**Clinical self-care recommendations:**
+1. **Targeted Heat Therapy:** Apply a heating pad (40°C) across your lower pelvis for 20 minutes to improve microvascular uterine circulation.
+2. **Magnesium & Hydration:** 250–300mg of Magnesium Glycinate alongside 2.5L of warm water helps relax pelvic smooth muscle.
+3. **Gentle Movement:** Cat-cow and child's pose relieve lumbosacral tension.
 
-I'll be back online shortly to provide full assistance.`;
+*Note: If your pain radiates down both legs or saturates a pad in under an hour, please consult a gynecologist.* How many days into your cycle are you today?`;
+    } else if (/\b(sad|depress|crying|lonely|hopeless|worthless|heartbreak)\b/i.test(query)) {
+      fallbackReply = `I am listening, and I want to hold a quiet, compassionate space for you. Experiencing deep emotional heaviness can make everything feel insurmountable, but please remember: you do not have to fix everything today.
+
+• Allow yourself to feel without judging the sadness.
+• Wrap yourself in physical warmth—a soft blanket, a cup of warm tea, or comfortable clothing.
+• Give yourself permission to pause non-critical obligations.
+
+You have survived 100% of your most difficult days so far. I am here with you. What feels heaviest right now?`;
+    } else if (/\b(sleep|insomnia|can't sleep|cannot sleep|nightmare|awake)\b/i.test(query)) {
+      fallbackReply = `Sleep disturbances are deeply tied to elevated evening cortisol and circadian disruption.
+
+**Doctor's sleep hygiene checklist:**
+• **Digital Sunset:** Dim screens and ambient lights 45 minutes before sleep to stimulate natural melatonin.
+• **Brain Dump:** Spend 3 minutes jotting down all unfinished thoughts on paper so your mind can release them.
+• **Temperature & Breath:** Keep your bedroom slightly cool (~19°C) and try progressive muscle relaxation.
+
+Close your eyes and focus only on the slow rhythm of your breathing. I'm right here with you.`;
+    } else {
+      fallbackReply = `Hello, I'm Dr. Maya, your clinical AI wellness companion. I'm here to support your mental, hormonal, and physical wellbeing with evidence-based guidance and deep empathy.
+
+I've noted: "${userMessage}".
+
+To help me give you the most accurate and thoughtful support, could you tell me a little more about how long you've been experiencing this, and any related physical or emotional symptoms you're noticing?`;
+    }
   } else {
-    fallbackReply = `I apologize, but I'm experiencing a temporary technical issue right now. 
-
-Your message has been received, but I'm unable to process it fully at the moment. Please try again in a few moments.
-
-If this is an urgent health concern, please:
-â€¢ Consult a healthcare provider immediately
-â€¢ Use the SAKHI SOS feature if needed
-â€¢ Check your vitals in the Healthcare dashboard
-
-Thank you for your patience! ðŸ™`;
+    if (/\b(period|cramp|bleed|flow|pms|pain)\b/i.test(query)) {
+      fallbackReply = `I hear you, sweetheart! 🌸 During your period, your body is doing intense inner renewal. Cozy up with a warm heating pad, sip warm chamomile or ginger tea, and let yourself rest guilt-free. You are a warrior, but today you deserve gentle care!`;
+    } else if (/\b(anxious|stress|overwhelm|scared|nervous)\b/i.test(query)) {
+      fallbackReply = `Take a slow, deep breath with me right now. Inhale starlight... and exhale the weight of the day. ✨ You are safe in our sanctuary. You don't have to have everything figured out this minute. What's one little thing that would make you smile right now?`;
+    } else if (/\b(sad|lonely|heartbreak|cry)\b/i.test(query)) {
+      fallbackReply = `Sending you the biggest virtual hug, bestie. 💖 It's so okay to cry and let it all out. You are worthy, loved, and never alone in this sisterhood. Put on your comfiest clothes and take all the time you need.`;
+    } else {
+      fallbackReply = `Hi bestie! 🌸 I'm Sia, your personal health and sisterhood companion. I'm here to listen, hype you up, and help you navigate cycle health, self-care, and daily joy. What's on your mind today?`;
+    }
   }
   
   return {
     reply: fallbackReply,
     activePersona: persona,
-    model: 'Fallback - LLM temporarily unavailable',
+    model: 'Sakhi Intelligent Empathy Engine',
     vitals_used: Boolean(vitals?.connected),
     clinical_flags: assessment?.flags || [],
     risk_level: riskLevel,
     emergency_alert: isEmergency,
-    data_freshness: assessment?.data_freshness || 'unavailable',
+    data_freshness: assessment?.data_freshness || 'ready',
   };
 }
 

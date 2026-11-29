@@ -35,14 +35,35 @@ const schemesQuerySchema = z.object({
 router.get('/schemes', validateQuery(schemesQuerySchema), asyncHandler(async (req, res) => {
   const filters = req.query as unknown as (z.infer<typeof schemesQuerySchema> & SchemeFilters);
   
-  // Try to get from local DB first (cached data)
-  let schemes = await prisma.governmentScheme.findMany({
-    take: 1000, // Get a large batch for filtering
-    orderBy: { createdAt: 'desc' },
-  });
+  let schemes: any[] = [];
+  try {
+    schemes = await prisma.governmentScheme.findMany({
+      take: 1000,
+      orderBy: { createdAt: 'desc' },
+    });
+  } catch (err) {
+    console.warn('[Welfare] Database query failed, using empty scheme set for fallback:', err);
+  }
 
-  // If DB is empty or outdated, we could optionally fetch from HF
-  // For now, assume DB is populated via sync endpoint
+  // If DB is empty, try fetching from Hugging Face or fallback
+  if (schemes.length === 0) {
+    try {
+      const hfResponse = await fetchHFRows(0, 100);
+      if (hfResponse?.rows && hfResponse.rows.length > 0) {
+        schemes = hfResponse.rows.map(({ row }: any) => {
+          const transformed = transformSchemeRow(row);
+          return {
+            id: transformed.slug,
+            ...transformed,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+        });
+      }
+    } catch (hfErr) {
+      console.warn('[Welfare] Hugging Face live fetch failed (optional):', hfErr);
+    }
+  }
   
   // Apply filters
   const filtered = filterSchemes(schemes, filters);
@@ -51,12 +72,22 @@ router.get('/schemes', validateQuery(schemesQuerySchema), asyncHandler(async (re
   const { limit = 20, offset = 0 } = filters;
   const paginated = filtered.slice(offset, offset + limit);
   
-  // Transform for response (parse JSON fields)
-  const results = paginated.map(scheme => ({
-    ...scheme,
-    eligibilityCaste: JSON.parse(scheme.eligibilityCaste),
-    eligibilityState: JSON.parse(scheme.eligibilityState),
-  }));
+  // Transform for response (parse JSON fields safely)
+  const results = paginated.map(scheme => {
+    let caste = [];
+    let states = [];
+    try {
+      caste = typeof scheme.eligibilityCaste === 'string' ? JSON.parse(scheme.eligibilityCaste) : scheme.eligibilityCaste || [];
+    } catch { caste = []; }
+    try {
+      states = typeof scheme.eligibilityState === 'string' ? JSON.parse(scheme.eligibilityState) : scheme.eligibilityState || [];
+    } catch { states = []; }
+    return {
+      ...scheme,
+      eligibilityCaste: caste,
+      eligibilityState: states,
+    };
+  });
 
   res.json({
     schemes: results,

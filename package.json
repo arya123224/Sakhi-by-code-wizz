@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "Frontend"
+    "Frontend",
+    "Backend"
   ],
   "scripts": {
-    "install:all": "npm --prefix Backend install && npm --prefix Frontend install",
-    "build": "npm --prefix Frontend run build",
+    "build": "npm --prefix Backend run build && npm --prefix Frontend run build && node -e \"const fs=require('fs'); fs.cpSync('Frontend/dist', 'dist', {recursive:true});\"",
     "dev": "npm --prefix Frontend run dev",
     "test": "npm --prefix Frontend test"
   }

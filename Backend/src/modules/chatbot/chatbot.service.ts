@@ -250,7 +250,66 @@ Based on the symptoms described, please seek immediate medical care:
 
 Your safety and life are the absolute highest priority. Please get professional medical help right away.`;
   } else if (persona === 'maya') {
-    if (/\b(anxi|panic|stress|overwhelm|scared|nervous|racing heart)\b/i.test(query)) {
+    if (/\b(fever|temperature|chills|shivering|pyrexia|hot body|burning up|febrile)\b/i.test(query)) {
+      fallbackReply = `Hello, I'm Dr. Maya. A fever is an active physiological immune response—your body produces pyrogens to fight off an underlying viral or bacterial pathogen.
+
+🩺 **Doctor's Immediate Care Protocol:**
+1. **Aggressive Hydration:** Drink at least 2.5–3 liters of fluids (warm water, electrolyte solution / ORS, coconut water, or clear broth) to prevent dehydration caused by elevated core temperature.
+2. **Tepid Surface Cooling:** Rest in light, breathable cotton clothing in a well-ventilated room. Place a cool/lukewarm damp washcloth on your forehead, back of neck, and wrists. *Avoid ice-cold baths*, as shivering spikes internal body temperature.
+3. **Rest & Vital Tracking:** Check your temperature with a digital thermometer every 4 hours and note the trend.
+
+⚠️ **When to Seek Immediate Medical Attention:**
+• Temperature rising above 103°F (39.4°C) or not responding to antipyretics.
+• Accompanied by stiff neck, shortness of breath, confusion, extreme lethargy, or persistent vomiting.
+
+How many days have you had this fever, and what is your current temperature reading?`;
+    } else if (/\b(headache|migraine|head pain|throbbing head|head hurts|head ache|temple pain|sinus pain)\b/i.test(query)) {
+      fallbackReply = `Hello, I'm Dr. Maya. Headaches can stem from multiple clinical root causes: tension/muscular contraction, dehydration, screen fatigue, cervical strain, or hormonal fluctuations (such as the drop in estrogen right before your period).
+
+🩺 **Doctor's Immediate Relief Protocol:**
+1. **Hydration First:** Dehydration is the #1 acute trigger. Slowly drink 500ml of room-temperature water with a pinch of electrolytes or lemon.
+2. **Sensory Dark Therapy:** Rest in a quiet, dark room for 20 minutes with your eyes closed to decompress the optic nerve and trigeminal pathways.
+3. **Thermal Contrast:** Apply a cool compress to your forehead/temples if throbbing (migraine), or a warm towel to the back of your neck if stiff (tension headache).
+4. **Gentle Acupressure:** Gently massage the LI-4 pressure point (the muscular webbing between your thumb and index finger) in small circles for 60 seconds.
+
+⚠️ **Red Flags:** Seek emergency evaluation if this is a sudden, explosive "thunderclap" headache, or if accompanied by visual loss, fever with neck stiffness, or limb numbness.
+
+Is your headache a pulsing/throbbing pain on one side of your head, or a tight squeezing band around your forehead?`;
+    } else if (/\b(stomach|nausea|vomit|puking|acid|heartburn|indigestion|bloat|diarrhea|loose motion|belly|cramps in stomach|gastric)\b/i.test(query)) {
+      fallbackReply = `Hello, I'm Dr. Maya. Gastrointestinal distress can result from acute gastroenteritis, dietary irritation, acid reflux, or hormonal sensitivity.
+
+🩺 **Clinical Gastrointestinal Care:**
+1. **Oral Rehydration Therapy:** Sip small mouthfuls of ORS or water with electrolytes every 15 minutes. Avoid drinking large quantities at once if feeling nauseated.
+2. **Digestive Rest & BRAT Diet:** Give your gut a break. When appetite returns, stick to Bananas, Rice, Applesauce, and Toast. Avoid dairy, high-fat, caffeine, and spicy foods.
+3. **Natural Antiemetics:** Sipping warm ginger or peppermint tea helps soothe gastric mucosal spasms.
+
+⚠️ **Red Flags:** Seek urgent in-person medical care if you experience severe localized right lower quadrant pain, high fever, inability to keep liquids down for 12 hours, or blood in stool/vomit.
+
+Are you experiencing any nausea, diarrhea, or fever alongside the stomach discomfort?`;
+    } else if (/\b(cough|cold|throat|sore throat|congestion|runny nose|sneezing|phlegm|mucus|chest congestion|flu)\b/i.test(query)) {
+      fallbackReply = `Hello, I'm Dr. Maya. Upper respiratory tract symptoms are typically viral and benefit greatly from targeted airway comfort.
+
+🩺 **Clinical Recovery Protocol:**
+1. **Saline Gargling:** Gargle with warm salt water (1/2 tsp salt in 1 glass of warm water) 3 to 4 times daily to reduce pharyngeal inflammation and kill surface bacteria.
+2. **Steam Inhalation:** Inhale steam from a bowl of hot water for 8–10 minutes to loosen mucous in nasal and bronchial passages.
+3. **Warm Demulcents:** Warm water with honey (1-2 tsp) and turmeric acts as a natural soothing coat for your vocal cords and suppresses cough reflexes.
+4. **Elevate Your Head:** Sleep with an extra pillow to prevent post-nasal drip from triggering nighttime coughing fits.
+
+⚠️ **Red Flags:** Consult a doctor if you experience wheezing, chest tightness, difficulty catching your breath, or symptoms lasting over 10 days.
+
+Is your cough dry and scratchy, or are you coughing up colored phlegm?`;
+    } else if (/\b(dizzy|dizziness|lightheaded|vertigo|faint|weak|weakness|fatigue|exhausted|no energy|low bp)\b/i.test(query)) {
+      fallbackReply = `Hello, I'm Dr. Maya. Dizziness and sudden fatigue often point to postural hypotension (sudden blood pressure drop), dehydration, low blood glucose, or iron deficiency (anemia), which is very common during menstrual blood loss.
+
+🩺 **Doctor's Immediate Safety Steps:**
+1. **Sit or Lie Down Immediately:** Prevent fainting (syncope) and head injury. Lie flat with your legs elevated slightly above heart level for 10 minutes.
+2. **Rapid Hydration & Glucose:** Drink a glass of water with a pinch of salt and a spoonful of honey or fruit juice to restore electrolyte and glycemic balance.
+3. **Avoid Sudden Posture Changes:** Rise very slowly from sitting or lying down.
+
+⚠️ **Red Flags:** Seek emergency evaluation if dizziness is accompanied by chest pain, irregular heartbeat, loss of consciousness, or difficulty speaking.
+
+Did the dizziness happen suddenly when standing up, and have you had adequate food and water today?`;
+    } else if (/\b(anxi|panic|stress|overwhelm|scared|nervous|racing heart)\b/i.test(query)) {
       fallbackReply = `Hello, I'm Dr. Maya. I hear how overwhelmed you're feeling, and I want to remind you that your autonomic nervous system is simply reacting to emotional load.
 
 Let's do a somatic reset together:
@@ -285,11 +344,15 @@ You have survived 100% of your most difficult days so far. I am here with you. W
 
 Close your eyes and focus only on the slow rhythm of your breathing. I'm right here with you.`;
     } else {
-      fallbackReply = `Hello, I'm Dr. Maya, your clinical AI wellness companion. I'm here to support your mental, hormonal, and physical wellbeing with evidence-based guidance and deep empathy.
+      fallbackReply = `Hello, I'm Dr. Maya, your clinical AI medical and wellness companion. I've noted your symptom: "${userMessage}".
 
-I've noted: "${userMessage}".
+🩺 **Clinical Assessment & First Steps:**
+To help me evaluate this accurately and provide you with targeted, evidence-based medical advice:
+1. **Onset & Duration:** When did this first start, and has it gotten progressively worse or remained steady?
+2. **Associated Symptoms:** Are you noticing any fever, nausea, dizziness, or localized pain alongside this?
+3. **Severity:** On a scale of 1 to 10, how intense is the discomfort right now?
 
-To help me give you the most accurate and thoughtful support, could you tell me a little more about how long you've been experiencing this, and any related physical or emotional symptoms you're noticing?`;
+Please share any additional details, and I will guide you through clinical relief steps and safety checks.`;
     }
   } else {
     if (/\b(period|cramp|bleed|flow|pms|pain)\b/i.test(query)) {

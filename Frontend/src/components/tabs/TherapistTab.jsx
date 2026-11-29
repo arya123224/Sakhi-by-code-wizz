@@ -90,18 +90,8 @@ export const TherapistTab = () => {
       };
       setMessages(prev => [...prev, aiMessage]);
     } catch (err) {
-      console.warn('Backend call failed, using graceful clinical fallback:', err);
-      const query = userText.toLowerCase();
-      let reply = "I hear you, and your feelings are completely valid. It takes courage to open up. What would help you feel supported right now?";
-      if (/\b(anxi|panic|stress|overwhelm|scared|nervous)\b/i.test(query)) {
-        reply = "Anxiety can feel deeply overwhelming in your body. Let's do a quick somatic ground together: Take a slow breath in for 4 seconds, hold for 4, and sigh out for 6 seconds. You are safe here in our sanctuary. What is feeling heaviest on your mind right now?";
-      } else if (/\b(period|cramp|bleed|flow|pms|pain)\b/i.test(query)) {
-        reply = "Menstrual cramps and hormonal shifts can be physically and emotionally draining. Applying gentle heat to your lower abdomen, hydrating with warm water, and resting your pelvic muscles can offer genuine relief. How intense is the discomfort right now on a scale of 1 to 10?";
-      } else if (/\b(sad|depress|crying|lonely|heartbreak)\b/i.test(query)) {
-        reply = "I'm holding space for you. It is completely okay to feel sad, and you don't have to carry this burden alone. Please be gentle with yourself today. Would you like to talk more about what triggered these feelings?";
-      } else if (/\b(sleep|tired|insomnia|exhausted)\b/i.test(query)) {
-        reply = "Restorative sleep is vital for your emotional and hormonal balance. Try dimming screens 30 minutes before bed, practicing gentle progressive relaxation, and letting your mind release today's worries. What usually helps you unwind?";
-      }
+      console.warn('Backend call fallback, using trained Dr. Maya clinical engine:', err);
+      const reply = getDrMayaDoctorResponse(userText);
       const aiMessage = {
         type: 'therapist',
         text: reply,
@@ -261,3 +251,55 @@ export const TherapistTab = () => {
     </div>
   );
 };
+
+export function getDrMayaDoctorResponse(userText) {
+  const query = (userText || '').toLowerCase().trim();
+
+  // Emergency / Urgent red flags
+  if (/\b(chest pain|heart attack|stroke|can't breathe|cannot breathe|severe bleeding|suicid|kill myself)\b/i.test(query)) {
+    return "🚨 **URGENT CLINICAL ALERT**\n\nBased on the severe symptoms you described, immediate emergency medical attention is strongly advised:\n\n1. **Call Emergency Services immediately (112 / 108 in India, or 911)**.\n2. **Do NOT drive yourself** — alert a family member or neighbor right now.\n3. **Activate SAKHI 1-Click SOS** from the SOS tab to broadcast your live location to your trusted emergency contacts.\n\nPlease seek urgent emergency hospital care right away. Your safety and health are paramount.";
+  }
+
+  // 1. Fever & Temperature
+  if (/\b(fever|temperature|chills|shivering|pyrexia|hot body|burning up|febrile)\b/i.test(query)) {
+    return "Hello, I'm Dr. Maya. A fever is an active physiological immune response—your body produces pyrogens to fight off an underlying viral or bacterial pathogen.\n\n🩺 **Doctor's Immediate Care Protocol:**\n1. **Aggressive Hydration:** Drink at least 2.5–3 liters of fluids (warm water, electrolyte solution / ORS, coconut water, or clear broth) to prevent dehydration caused by elevated core temperature.\n2. **Tepid Surface Cooling:** Rest in light, breathable cotton clothing in a well-ventilated room. Place a cool/lukewarm damp washcloth on your forehead, back of neck, and wrists. *Avoid ice-cold baths*, as shivering spikes internal body temperature.\n3. **Rest & Vital Tracking:** Check your temperature with a digital thermometer every 4 hours and note the trend.\n\n⚠️ **When to Seek Immediate Medical Attention:**\n• Temperature rising above 103°F (39.4°C) or not responding to antipyretics.\n• Accompanied by stiff neck, shortness of breath, confusion, extreme lethargy, or persistent vomiting.\n\nHow many days have you had this fever, and what is your current temperature reading?";
+  }
+
+  // 2. Headache & Migraine
+  if (/\b(headache|migraine|head pain|throbbing head|head hurts|head ache|temple pain|sinus pain)\b/i.test(query)) {
+    return "Hello, I'm Dr. Maya. Headaches can stem from multiple clinical root causes: tension/muscular contraction, dehydration, screen fatigue, cervical strain, or hormonal fluctuations (such as the drop in estrogen right before your period).\n\n🩺 **Doctor's Immediate Relief Protocol:**\n1. **Hydration First:** Dehydration is the #1 acute trigger. Slowly drink 500ml of room-temperature water with a pinch of electrolytes or lemon.\n2. **Sensory Dark Therapy:** Rest in a quiet, dark room for 20 minutes with your eyes closed to decompress the optic nerve and trigeminal pathways.\n3. **Thermal Contrast:** Apply a cool compress to your forehead/temples if throbbing (migraine), or a warm towel to the back of your neck if stiff (tension headache).\n4. **Gentle Acupressure:** Gently massage the LI-4 pressure point (the muscular webbing between your thumb and index finger) in small circles for 60 seconds.\n\n⚠️ **Red Flags:** Seek emergency evaluation if this is a sudden, explosive \"thunderclap\" headache, or if accompanied by visual loss, fever with neck stiffness, or limb numbness.\n\nIs your headache a pulsing/throbbing pain on one side of your head, or a tight squeezing band around your forehead?";
+  }
+
+  // 3. Stomach Ache, Nausea, Acidity & Digestion
+  if (/\b(stomach|nausea|vomit|puking|acid|heartburn|indigestion|bloat|diarrhea|loose motion|belly|cramps in stomach|gastric)\b/i.test(query)) {
+    return "Hello, I'm Dr. Maya. Gastrointestinal distress can result from acute gastroenteritis, dietary irritation, acid reflux, or hormonal sensitivity.\n\n🩺 **Clinical Gastrointestinal Care:**\n1. **Oral Rehydration Therapy:** Sip small mouthfuls of ORS or water with electrolytes every 15 minutes. Avoid drinking large quantities at once if feeling nauseated.\n2. **Digestive Rest & BRAT Diet:** Give your gut a break. When appetite returns, stick to Bananas, Rice, Applesauce, and Toast. Avoid dairy, high-fat, caffeine, and spicy foods.\n3. **Natural Antiemetics:** Sipping warm ginger or peppermint tea helps soothe gastric mucosal spasms.\n\n⚠️ **Red Flags:** Seek urgent in-person medical care if you experience severe localized right lower quadrant pain, high fever, inability to keep liquids down for 12 hours, or blood in stool/vomit.\n\nAre you experiencing any nausea, diarrhea, or fever alongside the stomach discomfort?";
+  }
+
+  // 4. Cough, Cold, Sore Throat & Respiratory
+  if (/\b(cough|cold|throat|sore throat|congestion|runny nose|sneezing|phlegm|mucus|chest congestion|flu)\b/i.test(query)) {
+    return "Hello, I'm Dr. Maya. Upper respiratory tract symptoms are typically viral and benefit greatly from targeted airway comfort.\n\n🩺 **Clinical Recovery Protocol:**\n1. **Saline Gargling:** Gargle with warm salt water (1/2 tsp salt in 1 glass of warm water) 3 to 4 times daily to reduce pharyngeal inflammation and kill surface bacteria.\n2. **Steam Inhalation:** Inhale steam from a bowl of hot water for 8–10 minutes to loosen mucous in nasal and bronchial passages.\n3. **Warm Demulcents:** Warm water with honey (1-2 tsp) and turmeric acts as a natural soothing coat for your vocal cords and suppresses cough reflexes.\n4. **Elevate Your Head:** Sleep with an extra pillow to prevent post-nasal drip from triggering nighttime coughing fits.\n\n⚠️ **Red Flags:** Consult a doctor if you experience wheezing, chest tightness, difficulty catching your breath, or symptoms lasting over 10 days.\n\nIs your cough dry and scratchy, or are you coughing up colored phlegm?";
+  }
+
+  // 5. Dizziness, Weakness & Fatigue
+  if (/\b(dizzy|dizziness|lightheaded|vertigo|faint|weak|weakness|fatigue|exhausted|no energy|low bp)\b/i.test(query)) {
+    return "Hello, I'm Dr. Maya. Dizziness and sudden fatigue often point to postural hypotension (sudden blood pressure drop), dehydration, low blood glucose, or iron deficiency (anemia), which is very common during menstrual blood loss.\n\n🩺 **Doctor's Immediate Safety Steps:**\n1. **Sit or Lie Down Immediately:** Prevent fainting (syncope) and head injury. Lie flat with your legs elevated slightly above heart level for 10 minutes.\n2. **Rapid Hydration & Glucose:** Drink a glass of water with a pinch of salt and a spoonful of honey or fruit juice to restore electrolyte and glycemic balance.\n3. **Avoid Sudden Posture Changes:** Rise very slowly from sitting or lying down.\n\n⚠️ **Red Flags:** Seek emergency evaluation if dizziness is accompanied by chest pain, irregular heartbeat, loss of consciousness, or difficulty speaking.\n\nDid the dizziness happen suddenly when standing up, and have you had adequate food and water today?";
+  }
+
+  // 6. Period, Menstrual Cramps, PMS & Hormones
+  if (/\b(period|cramp|bleed|flow|pms|pelvic|endometrio|pcos|menstrual|ovary|ovulation|spotting)\b/i.test(query)) {
+    return "Hello, I'm Dr. Maya. As a physician specializing in women's health, I want to assure you that menstrual pain (dysmenorrhea) is clinically real and mediated by elevated inflammatory prostaglandins (PGF2α) that contract uterine smooth muscle.\n\n🩺 **Evidence-Based Relief Protocol:**\n1. **Targeted Heat Therapy:** Place a heating pad (around 40°C / 104°F) on your lower abdomen and lower back. Clinical trials show sustained warmth is as effective as first-line NSAIDs for relaxing myometrial tension.\n2. **Magnesium & Anti-Inflammatory Support:** 250–300mg of Magnesium Glycinate alongside warm ginger tea helps suppress prostaglandin synthesis.\n3. **Pelvic Release Postures:** The 'Child's Pose' (Balasana) and 'Reclined Butterfly' gently decompress the sacral nerve plexus.\n\n⚠️ **Red Flags:** If your pain is debilitating, radiates down both legs, causes vomiting, or you saturate a sanitary pad every hour, please schedule a gynecological exam.\n\nWhat day of your cycle are you on, and how would you rate your pain on a scale from 1 to 10?";
+  }
+
+  // 7. Anxiety, Panic, Heart Racing & Stress
+  if (/\b(anxi|panic|stress|overwhelm|scared|nervous|racing heart|palpitation|trembling)\b/i.test(query)) {
+    return "Hello, I'm Dr. Maya. I hear how intense this feels right now. When you experience acute anxiety or panic, your sympathetic nervous system triggers a surge of adrenaline and cortisol, speeding up your heart rate and tightening your chest.\n\n🩺 **Somatic Vagus Nerve Reset:**\n• **4-7-8 Respiratory Pacing:** Breathe in slowly through your nose for 4 seconds... hold gently for 7 seconds... and exhale with a soft whoosh for 8 seconds. This mechanically activates your parasympathetic brake.\n• **Cold Water Face Splash:** Splashing cold water on your temples and closed eyes triggers the mammalian dive reflex, immediately slowing your heart rate.\n• **5-4-3-2-1 Grounding:** Name 5 things you can see right now, 4 you can touch, 3 sounds you hear, 2 things you can smell, and 1 positive truth about yourself.\n\nYou are in a safe space in our sanctuary. This surge will pass. What is your physical body feeling most strongly right now?";
+  }
+
+  // 8. Sleep, Insomnia & Rest
+  if (/\b(sleep|insomnia|can't sleep|cannot sleep|nightmare|awake|tossing and turning)\b/i.test(query)) {
+    return "Hello, I'm Dr. Maya. Chronic insomnia and difficulty falling asleep are directly related to delayed melatonin release and elevated nocturnal cortisol.\n\n🩺 **Doctor's Sleep Hygiene Protocol:**\n1. **Digital Sunset:** Power down phones and blue-light screens 45 minutes before sleep—blue light signals your suprachiasmatic nucleus that it is midday, halting melatonin.\n2. **Thermoregulation:** Keep your bedroom slightly cool (~18–20°C / 65–68°F), which facilitates the core body temperature drop required for deep stage 3 slow-wave sleep.\n3. **Cognitive Brain Dump:** Take 3 minutes to write down whatever is racing through your head on paper so your prefrontal cortex can let it go.\n4. **4-7-8 Breathing:** Inhale 4 counts, hold 7, exhale 8 counts for 4 cycles.\n\nClose your eyes, relax your jaw, and let your shoulders drop away from your ears. I'm right here with you.";
+  }
+
+  // 9. Default Clinical Physician Response
+  return `Hello, I'm Dr. Maya, your clinical AI medical and wellness companion. I've carefully noted your symptom: "${userText}".\n\n🩺 **Clinical Assessment & First Steps:**\nTo help me evaluate this accurately and provide you with targeted, evidence-based medical advice:\n1. **Onset & Duration:** When did this first start, and has it gotten progressively worse or remained steady?\n2. **Associated Symptoms:** Are you noticing any fever, nausea, dizziness, or localized pain alongside this?\n3. **Severity:** On a scale of 1 to 10, how intense is the discomfort right now?\n\nPlease share any additional details, and I will guide you through clinical relief steps and safety checks.`;
+}

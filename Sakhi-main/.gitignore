@@ -29,3 +29,8 @@ Thumbs.db
 *.local
 .sakhi-users.json
 */.sakhi-users.json
+
+# Environment variables
+.env
+.env.*
+!.env.example

@@ -1,6 +1,0 @@
-{
-  "name": "Sakhi — 3D Chatbot Intro Studio",
-  "description": "Live 3D feminine intro animation and interactive brand showcase for the Sakhi chatbot.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

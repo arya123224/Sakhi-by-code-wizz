@@ -249,3 +249,37 @@ model KnowledgeChunk {
 
   @@index([sourceId])
 }
+
+
+model GovernmentScheme {
+  id                      String    @id @default(cuid())
+  slug                    String    @unique
+  name                    String
+  description             String
+  ministry                String?
+  department              String?
+  state                   String
+  category                String
+  beneficiaryType         String
+  benefits                String
+  eligibilityText         String
+  applicationProcess      String
+  documentsRequired       String
+  applyUrl                String?
+  officialUrl             String?
+  eligibilityAgeMin       Float?
+  eligibilityAgeMax       Float?
+  eligibilityGender       String    @default("all")
+  eligibilityCaste        String    @default("[]")
+  eligibilityIncomeMax    Float?
+  eligibilityResidence    String    @default("both")
+  eligibilityState        String    @default("[]")
+  eligibilityDisability   Boolean   @default(false)
+  eligibilityBpl          Boolean   @default(false)
+  scrapedAt               DateTime
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([state, category])
+  @@index([eligibilityGender, eligibilityBpl])
+}

@@ -11,6 +11,7 @@ export const TherapistTab = () => {
   ]);
   const [input, setInput] = useState('');
   const [mood, setMood] = useState(null);
+  const [loading, setLoading] = useState(false);
 
   const moodOptions = [
     { emoji: '😊', label: 'Happy', color: 'bg-yellow-100 hover:bg-yellow-200 border-yellow-300' },
@@ -48,35 +49,63 @@ export const TherapistTab = () => {
     },
   ];
 
-  const handleSend = () => {
-    if (!input.trim()) return;
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
 
+    const userText = input.trim();
     const userMessage = {
       type: 'user',
-      text: input,
+      text: userText,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
-    setMessages([...messages, userMessage]);
+    const newMessages = [...messages, userMessage];
+    setMessages(newMessages);
     setInput('');
+    setLoading(true);
 
-    // Simulate AI response
-    setTimeout(() => {
+    try {
+      const historyPayload = newMessages.map(m => ({
+        role: m.type === 'user' ? 'user' : 'assistant',
+        content: m.text
+      }));
+
+      const response = await fetch('/api/chatbot/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: userText,
+          personaPref: 'maya',
+          history: historyPayload.slice(-8)
+        })
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+
+      const aiMessage = {
+        type: 'therapist',
+        text: data.reply || "I'm here with you. How can I support you right now?",
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      setMessages(prev => [...prev, aiMessage]);
+    } catch (err) {
+      console.warn('Backend call failed, using graceful fallback:', err);
       const responses = [
         "Thank you for sharing that with me. It takes courage to express your feelings. Can you tell me more about what's on your mind?",
         "I hear you, and your feelings are completely valid. Remember, it's okay to not be okay sometimes. What would help you feel better right now?",
         "That sounds challenging. You're taking an important step by talking about it. Have you tried any self-care activities that usually help you?",
         "I'm here for you. It's important to acknowledge how you're feeling. Would you like to explore some coping strategies together?",
       ];
-      
       const aiMessage = {
         type: 'therapist',
         text: responses[Math.floor(Math.random() * responses.length)],
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
-      
       setMessages(prev => [...prev, aiMessage]);
-    }, 1000);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleMoodSelect = (selectedMood) => {
@@ -168,6 +197,16 @@ export const TherapistTab = () => {
               )}
             </div>
           ))}
+          {loading && (
+            <div className="flex justify-start items-center">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white font-bold mr-2 order-0 flex-shrink-0">
+                M
+              </div>
+              <div className="bg-gray-100 rounded-2xl px-4 py-3 text-xs text-gray-500 italic">
+                Dr. Maya is thinking...
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Input Area */}
@@ -179,11 +218,12 @@ export const TherapistTab = () => {
               onChange={(e) => setInput(e.target.value)}
               onKeyPress={(e) => e.key === 'Enter' && handleSend()}
               placeholder="Share your thoughts..."
+              disabled={loading}
               className="flex-1 px-4 py-3 rounded-full border-2 border-gray-300 focus:border-purple-500 focus:outline-none text-sm"
             />
             <button
               onClick={handleSend}
-              disabled={!input.trim()}
+              disabled={!input.trim() || loading}
               className="bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full p-3 hover:scale-105 transition-all disabled:opacity-50 disabled:scale-100"
             >
               <Send className="w-5 h-5" />

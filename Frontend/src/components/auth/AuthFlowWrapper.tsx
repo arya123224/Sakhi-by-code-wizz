@@ -21,10 +21,12 @@ export function AuthFlowWrapper({ onSuccess }: AuthFlowWrapperProps) {
     setFlow('verification');
   };
 
-  const handleVerificationSuccess = async () => {
-    // After verification, automatically try to sign in
-    setFlow('auth');
-    // Could show a success message here
+  const handleVerificationSuccess = (user?: SakhiUser) => {
+    if (user && user.email) {
+      onSuccess(user);
+    } else {
+      setFlow('auth');
+    }
   };
 
   const handleForgotPassword = () => {
@@ -51,7 +53,9 @@ export function AuthFlowWrapper({ onSuccess }: AuthFlowWrapperProps) {
         <VerificationPanel
           key="verification"
           email={pendingEmail}
-          onVerified={handleVerificationSuccess}
+          onSuccess={handleVerificationSuccess}
+          onVerified={() => handleVerificationSuccess()}
+          onCancel={() => setFlow('auth')}
           onBack={() => setFlow('auth')}
         />
       )}

@@ -5,11 +5,19 @@ import { confirmSignUp, resendVerificationCode, validateVerificationCode } from 
 
 interface VerificationPanelProps {
   email: string;
-  onSuccess: (user: any) => void;
-  onCancel: () => void;
+  onSuccess?: (user: any) => void;
+  onCancel?: () => void;
+  onVerified?: () => void;
+  onBack?: () => void;
 }
 
-export function VerificationPanel({ email, onSuccess, onCancel }: VerificationPanelProps) {
+export function VerificationPanel({
+  email,
+  onSuccess,
+  onCancel,
+  onVerified,
+  onBack,
+}: VerificationPanelProps) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,7 +41,19 @@ export function VerificationPanel({ email, onSuccess, onCancel }: VerificationPa
       const result = await confirmSignUp(email, code);
 
       if (result.ok) {
-        await onSuccess({ id: email, email, fullName: '', emailVerified: true, createdAt: new Date().toISOString() });
+        const verifiedUser = result.user || {
+          id: email,
+          email,
+          fullName: '',
+          emailVerified: true,
+          createdAt: new Date().toISOString(),
+        };
+        if (onSuccess) {
+          await onSuccess(verifiedUser);
+        }
+        if (onVerified) {
+          onVerified();
+        }
       } else {
         setError(result.error);
       }
@@ -42,6 +62,11 @@ export function VerificationPanel({ email, onSuccess, onCancel }: VerificationPa
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleBack = () => {
+    if (onCancel) onCancel();
+    if (onBack) onBack();
   };
 
   const handleResendCode = async () => {
@@ -139,7 +164,7 @@ export function VerificationPanel({ email, onSuccess, onCancel }: VerificationPa
 
             <button
               type="button"
-              onClick={onCancel}
+              onClick={handleBack}
               className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
             >
               Back to Sign Up

@@ -18,9 +18,15 @@ export type AuthMode = 'login' | 'signup' | 'forgot';
 
 interface AuthExperienceProps {
   onSuccess: (user: SakhiUser) => void;
+  onSignupNeedsVerification?: (email: string) => void;
+  onForgotPassword?: () => void;
 }
 
-export function AuthExperience({ onSuccess }: AuthExperienceProps) {
+export function AuthExperience({
+  onSuccess,
+  onSignupNeedsVerification,
+  onForgotPassword,
+}: AuthExperienceProps) {
   const remembered = getRememberedIdentifier();
 
   const [mode, setMode] = useState<AuthMode>('login');
@@ -96,7 +102,7 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
     setSubmitting(true);
     await new Promise((r) => window.setTimeout(r, 320));
 
-    const result = authenticateMember({
+    const result = await authenticateMember({
       identifier,
       password: loginPassword,
       rememberMe,
@@ -132,7 +138,7 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
     setSubmitting(true);
     await new Promise((r) => window.setTimeout(r, 360));
 
-    const result = registerMember({
+    const result = await registerMember({
       fullName,
       email: signupEmail,
       phone: signupPhone,
@@ -148,8 +154,18 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
       return;
     }
 
-    setStatusMessage('Your S.A.K.H.I profile is ready.');
-    onSuccess(result.user);
+    if (result.needsVerification) {
+      setStatusMessage('Verification code sent to your email.');
+      if (onSignupNeedsVerification) {
+        onSignupNeedsVerification(signupEmail);
+        return;
+      }
+    }
+
+    if (result.user) {
+      setStatusMessage('Your S.A.K.H.I profile is ready.');
+      onSuccess(result.user);
+    }
   };
 
   const handleForgotSubmit = async (e: FormEvent) => {
@@ -307,7 +323,13 @@ export function AuthExperience({ onSuccess }: AuthExperienceProps) {
                     </label>
                     <button
                       type="button"
-                      onClick={() => switchMode('forgot')}
+                      onClick={() => {
+                        if (onForgotPassword) {
+                          onForgotPassword();
+                        } else {
+                          switchMode('forgot');
+                        }
+                      }}
                       className="text-[12px] font-medium text-[#8f4c60] hover:text-[#6f3547] underline-offset-4 hover:underline cursor-pointer"
                     >
                       Forgot password?

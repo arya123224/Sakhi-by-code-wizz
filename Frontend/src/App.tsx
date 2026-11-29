@@ -6,7 +6,7 @@ import { SakhiDashboard } from './components/layout/SakhiDashboard';
 import { OnboardingFlip } from './components/layout/OnboardingFlip';
 import { PlatinumCinemaStage } from './components/canvas/PlatinumCinemaStage';
 import { SakhiWordmarkReveal } from './components/canvas/SakhiWordmarkReveal';
-import { AuthExperience } from './components/auth/AuthExperience';
+import { AuthFlowWrapper } from './components/auth/AuthFlowWrapper';
 import { signOut, tryRestoreSession, type SakhiUser } from './utils/authLogic';
 import { AnimatePresence, motion } from 'motion/react';
 import { Pause, Play, RotateCcw, MessageCircle, X } from 'lucide-react';
@@ -176,7 +176,7 @@ export default function App() {
                 className="relative z-10 flex-1 lg:col-span-5 flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12 lg:px-12 bg-gradient-to-b from-[#fdf7f9] via-[#f9eff3] to-[#f5e1e9] lg:bg-none lg:bg-gradient-to-l lg:from-[#f9edf2]/88 lg:via-[#f9edf2]/62 lg:to-transparent overflow-y-auto max-h-screen"
               >
                 <div className="w-full my-auto">
-                  <AuthExperience onSuccess={handleAuthSuccess} />
+                  <AuthFlowWrapper onSuccess={handleAuthSuccess} />
                   <p className="mt-7 text-center text-[12px] font-medium text-[#523945]">
                     S.A.K.H.I Sanctuary · Encrypted local session
                   </p>

@@ -1,8 +1,22 @@
+import { USE_COGNITO } from './authConfig';
+import {
+  cognitoSignUp,
+  cognitoSignIn,
+  cognitoSignOut,
+  cognitoConfirmSignUp,
+  cognitoResendCode,
+  cognitoGetCurrentUser,
+  cognitoForgotPassword,
+  cognitoResetPassword,
+} from './cognitoAuth';
+
 export interface SakhiUser {
   id: string;
   fullName: string;
   email: string;
   phone?: string;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   createdAt: string;
 }
 
@@ -27,6 +41,13 @@ export interface SignupFormValues {
   password: string;
   confirmPassword: string;
   acceptTerms: boolean;
+}
+
+export interface ResetPasswordFormValues {
+  email: string;
+  code: string;
+  newPassword: string;
+  confirmNewPassword: string;
 }
 
 export type ValidationErrors<T extends string> = Partial<Record<T, string>>;
@@ -180,6 +201,40 @@ export function validateForgotIdentifier(identifier: string): string | null {
   return null;
 }
 
+export function validateForgotPassword(email: string): string | null {
+  const trimmed = email.trim();
+  if (!trimmed) {
+    return 'Enter the email address linked to your account.';
+  }
+  if (!isValidEmail(trimmed)) {
+    return 'Enter a valid email address.';
+  }
+  return null;
+}
+
+export function validateResetPasswordForm(
+  values: ResetPasswordFormValues
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!values.email.trim()) {
+    errors.email = 'Email is required.';
+  }
+  if (!values.code.trim()) {
+    errors.code = 'Enter the 6-digit verification code.';
+  } else if (!/^\d{6}$/.test(values.code.trim())) {
+    errors.code = 'Verification code must be 6 digits.';
+  }
+  if (!values.newPassword) {
+    errors.newPassword = 'New password is required.';
+  } else if (values.newPassword.length < 8) {
+    errors.newPassword = 'Password must be at least 8 characters.';
+  }
+  if (values.confirmNewPassword !== values.newPassword) {
+    errors.confirmNewPassword = 'Passwords do not match.';
+  }
+  return errors;
+}
+
 type StoredMember = SakhiUser & { password: string };
 
 function getBrowserStorage(): StorageAdapter {
@@ -227,7 +282,42 @@ function toPublicUser(member: StoredMember): SakhiUser {
   };
 }
 
+export function validateVerificationCode(code: string): string | null {
+  const trimmed = code.trim();
+  if (!trimmed) {
+    return 'Enter the 6-digit verification code sent to your email.';
+  }
+  if (!/^\d{6}$/.test(trimmed)) {
+    return 'Verification code must be exactly 6 digits.';
+  }
+  return null;
+}
+
 export function authenticateMember(
+  values: LoginFormValues,
+  storage?: StorageAdapter
+): { ok: true; user: SakhiUser } | { ok: false; error: string } | Promise<{ ok: true; user: SakhiUser } | { ok: false; error: string }> {
+  if (storage) {
+    return localAuthenticateMember(values, storage);
+  }
+
+  if (USE_COGNITO) {
+    return (async () => {
+      const result = await cognitoSignIn({
+        email: values.identifier,
+        password: values.password,
+        rememberMe: values.rememberMe,
+      });
+      return result.success
+        ? { ok: true, user: result.user }
+        : { ok: false, error: result.error };
+    })();
+  }
+
+  return localAuthenticateMember(values, getBrowserStorage());
+}
+
+function localAuthenticateMember(
   values: LoginFormValues,
   storage: StorageAdapter = getBrowserStorage()
 ): { ok: true; user: SakhiUser } | { ok: false; error: string } {
@@ -262,6 +352,41 @@ export function authenticateMember(
 }
 
 export function registerMember(
+  values: SignupFormValues,
+  storage?: StorageAdapter
+):
+  | { ok: true; user?: SakhiUser; needsVerification?: boolean; userId?: string }
+  | { ok: false; error: string }
+  | Promise<
+      | { ok: true; user?: SakhiUser; needsVerification?: boolean; userId?: string }
+      | { ok: false; error: string }
+    > {
+  if (storage) {
+    return localRegisterMember(values, storage);
+  }
+
+  if (USE_COGNITO) {
+    return (async () => {
+      const result = await cognitoSignUp({
+        email: values.email,
+        password: values.password,
+        fullName: values.fullName,
+        phone: values.phone,
+      });
+
+      if (!result.success) {
+        return { ok: false, error: result.error };
+      }
+
+      return { ok: true, userId: result.userId, needsVerification: true };
+    })();
+  }
+
+  const res = localRegisterMember(values, getBrowserStorage());
+  return res.ok ? { ok: true, user: res.user, needsVerification: true } : res;
+}
+
+function localRegisterMember(
   values: SignupFormValues,
   storage: StorageAdapter = getBrowserStorage()
 ): { ok: true; user: SakhiUser } | { ok: false; error: string } {
@@ -304,6 +429,67 @@ export function registerMember(
   storage.setItem(REMEMBERED_KEY, newMember.email);
 
   return { ok: true, user: publicUser };
+}
+
+export async function confirmSignUp(
+  email: string,
+  code: string
+): Promise<{ ok: true; user?: SakhiUser } | { ok: false; error: string }> {
+  if (USE_COGNITO) {
+    const result = await cognitoConfirmSignUp({ email, code });
+    if (!result.success) {
+      return { ok: false, error: result.error };
+    }
+    const user = await cognitoGetCurrentUser();
+    return {
+      ok: true,
+      user: user || {
+        id: email,
+        email,
+        fullName: '',
+        createdAt: new Date().toISOString(),
+      },
+    };
+  }
+
+  // Local demo fallback
+  if (code === '123456' || /^\d{6}$/.test(code)) {
+    const session = getActiveSession();
+    return { ok: true, user: session || undefined };
+  }
+  return { ok: false, error: 'Invalid verification code. Use 123456 for demo mode.' };
+}
+
+export async function resendVerificationCode(
+  email: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (USE_COGNITO) {
+    const result = await cognitoResendCode(email);
+    return result.success ? { ok: true } : { ok: false, error: result.error };
+  }
+  return { ok: true };
+}
+
+export async function forgotPassword(
+  email: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (USE_COGNITO) {
+    const result = await cognitoForgotPassword({ email });
+    return result.success ? { ok: true } : { ok: false, error: result.error };
+  }
+  return { ok: true };
+}
+
+export async function resetPassword(
+  email: string,
+  code: string,
+  newPassword: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (USE_COGNITO) {
+    const result = await cognitoResetPassword({ email, code, newPassword });
+    return result.success ? { ok: true } : { ok: false, error: result.error };
+  }
+  return { ok: true };
 }
 
 export function getActiveSession(

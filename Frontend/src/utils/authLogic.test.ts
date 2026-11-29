@@ -13,6 +13,9 @@ import {
   validateForgotIdentifier,
   validateLoginForm,
   validateSignupForm,
+  validateVerificationCode,
+  validateForgotPassword,
+  validateResetPasswordForm,
   type StorageAdapter,
 } from './authLogic';
 
@@ -144,4 +147,35 @@ test('validateForgotIdentifier and saveReflection work deterministically', () =>
   );
   assert.equal(updated.length, 2);
   assert.equal(loadReflections(storage)[0].mood, 'Focused');
+});
+
+test('validateVerificationCode, validateForgotPassword, and validateResetPasswordForm validate inputs correctly', () => {
+  assert.ok(validateVerificationCode(''));
+  assert.ok(validateVerificationCode('12345'));
+  assert.ok(validateVerificationCode('1234567'));
+  assert.ok(validateVerificationCode('abcdef'));
+  assert.equal(validateVerificationCode('123456'), null);
+
+  assert.ok(validateForgotPassword(''));
+  assert.ok(validateForgotPassword('invalid-email'));
+  assert.equal(validateForgotPassword('user@example.com'), null);
+
+  const resetErrors = validateResetPasswordForm({
+    email: '',
+    code: '123',
+    newPassword: 'short',
+    confirmNewPassword: 'different',
+  });
+  assert.ok(resetErrors.email);
+  assert.ok(resetErrors.code);
+  assert.ok(resetErrors.newPassword);
+  assert.ok(resetErrors.confirmNewPassword);
+
+  const validReset = validateResetPasswordForm({
+    email: 'user@example.com',
+    code: '654321',
+    newPassword: 'SecurePassword123!',
+    confirmNewPassword: 'SecurePassword123!',
+  });
+  assert.deepEqual(validReset, {});
 });

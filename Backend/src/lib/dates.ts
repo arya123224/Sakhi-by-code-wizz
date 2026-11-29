@@ -1,0 +1,10 @@
+import { z } from 'zod';
+
+export const dateOnlySchema = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must use YYYY-MM-DD.')
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }, 'Enter a real calendar date.');
+
+export const toDateOnly = (value: string) => new Date(`${value}T00:00:00.000Z`);

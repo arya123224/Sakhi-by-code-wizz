@@ -1,0 +1,253 @@
+import React, { useState } from 'react';
+import { 
+  Calendar, AlertTriangle, BookOpen, Scale, 
+  Heart, Activity, CalendarDays, Palette, User, MessageCircle
+} from 'lucide-react';
+import { PeriodTrackerTab } from './tabs/PeriodTrackerTab';
+import { EmergencySosTab } from './tabs/EmergencySosTab';
+import { TherapistTab } from './tabs/TherapistTab';
+import { FitnessJournalTab } from './tabs/FitnessJournalTab';
+import { DayPlannerTab } from './tabs/DayPlannerTab';
+import { WelfareSchemesTab } from './tabs/WelfareSchemesTab';
+import { LawBookTab } from './tabs/LawBookTab';
+import { ResourceHubTab } from './tabs/ResourceHubTab';
+
+type TabId = 'period' | 'sos' | 'resources' | 'law' | 'welfare' | 'therapist' | 'fitness' | 'planner';
+
+interface SakhiDashboardProps {
+  onOpenAuth?: () => void;
+  onOpenChatbot?: () => void;
+}
+
+export function SakhiDashboard({ onOpenAuth, onOpenChatbot }: SakhiDashboardProps) {
+  const [activeTab, setActiveTab] = useState<TabId>('period');
+
+  console.log('🌸 SAKHI DASHBOARD - PURE GLASS TASKBAR! 🌸');
+
+  const tabs = [
+    { id: 'period' as TabId, text: 'Period' },
+    { id: 'sos' as TabId, text: 'SOS' },
+    { id: 'resources' as TabId, text: 'Resources' },
+    { id: 'law' as TabId, text: 'Law Book' },
+    { id: 'welfare' as TabId, text: 'Welfare' },
+    { id: 'therapist' as TabId, text: 'Dr. Maya' },
+    { id: 'fitness' as TabId, text: 'Fitness' },
+    { id: 'planner' as TabId, text: 'Planner' },
+  ];
+
+  const renderTabContent = () => {
+    switch (activeTab) {
+      case 'period':
+        return <PeriodTrackerTab />;
+      case 'sos':
+        return <EmergencySosTab />;
+      case 'resources':
+        return <ResourceHubTab />;
+      case 'law':
+        return <LawBookTab />;
+      case 'welfare':
+        return <WelfareSchemesTab />;
+      case 'therapist':
+        return <TherapistTab />;
+      case 'fitness':
+        return <FitnessJournalTab />;
+      case 'planner':
+        return <DayPlannerTab />;
+      default:
+        return <PeriodTrackerTab />;
+    }
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', position: 'relative' }}>
+      {/* Background Image */}
+      <div 
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 0,
+          backgroundImage: 'url(/assets/sanctuary-modern-dreamy.jpg)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }}
+      />
+
+      {/* Main Content */}
+      <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        {/* GLASS TASKBAR */}
+        <header style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 50,
+          background: 'rgba(255, 255, 255, 0.25)',
+          backdropFilter: 'blur(25px)',
+          WebkitBackdropFilter: 'blur(25px)',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.35)',
+          boxShadow: '0 4px 20px rgba(255, 255, 255, 0.1)',
+          padding: '1rem 2rem'
+        }}>
+          <div style={{
+            maxWidth: '100%',
+            margin: '0 auto',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '2rem'
+          }}>
+            {/* Logo Section */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              minWidth: 'fit-content'
+            }}>
+              <img 
+                src="/assets/sakhi_logo_official.png" 
+                alt="Sakhi"
+                style={{
+                  height: '2rem',
+                  width: '2rem',
+                  objectFit: 'contain'
+                }}
+              />
+              <h1 style={{
+                fontSize: '1rem',
+                fontWeight: '700',
+                color: '#2a2a2a',
+                margin: 0,
+                whiteSpace: 'nowrap'
+              }}>
+                Sakhi
+              </h1>
+            </div>
+
+            {/* Tab Navigation - Center */}
+            <nav style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              flex: 1,
+              justifyContent: 'center',
+              flexWrap: 'nowrap',
+              overflow: 'auto'
+            }}>
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    style={{
+                      padding: '0.5rem 1rem',
+                      borderRadius: '0.5rem',
+                      border: isActive 
+                        ? '1px solid rgba(255, 255, 255, 0.6)' 
+                        : '1px solid rgba(255, 255, 255, 0.4)',
+                      background: isActive 
+                        ? 'rgba(255, 255, 255, 0.4)' 
+                        : 'rgba(255, 255, 255, 0.2)',
+                      backdropFilter: 'blur(15px)',
+                      WebkitBackdropFilter: 'blur(15px)',
+                      color: '#ffffff',
+                      fontSize: '0.875rem',
+                      fontWeight: '500',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                      whiteSpace: 'nowrap',
+                      boxShadow: 'none',
+                      outline: 'none',
+                      textShadow: 'none'
+                    }}
+                  >
+                    {tab.text}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Right Section */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              minWidth: 'fit-content'
+            }}>
+              {/* Theme Button */}
+              <button 
+                style={{
+                  padding: '0.5rem 1rem',
+                  borderRadius: '0.5rem',
+                  border: '1px solid rgba(255, 255, 255, 0.4)',
+                  background: 'rgba(255, 255, 255, 0.2)',
+                  backdropFilter: 'blur(15px)',
+                  WebkitBackdropFilter: 'blur(15px)',
+                  color: '#ffffff',
+                  fontSize: '0.875rem',
+                  fontWeight: '500',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  whiteSpace: 'nowrap',
+                  boxShadow: 'none',
+                  outline: 'none',
+                  textShadow: 'none'
+                }}
+              >
+                <span>Theme</span>
+              </button>
+
+              {/* Member Button */}
+              <button 
+                style={{
+                  padding: '0.5rem 1rem',
+                  borderRadius: '0.5rem',
+                  border: '1px solid rgba(255, 255, 255, 0.4)',
+                  background: 'rgba(255, 255, 255, 0.2)',
+                  backdropFilter: 'blur(15px)',
+                  WebkitBackdropFilter: 'blur(15px)',
+                  color: '#ffffff',
+                  fontSize: '0.875rem',
+                  fontWeight: '500',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  whiteSpace: 'nowrap',
+                  boxShadow: 'none',
+                  outline: 'none',
+                  textShadow: 'none'
+                }}
+              >
+                <span>Sakhi</span>
+                <span style={{
+                  background: 'rgba(255, 255, 255, 0.5)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  padding: '0.125rem 0.5rem',
+                  borderRadius: '0.375rem',
+                  fontSize: '0.75rem',
+                  fontWeight: '700',
+                  color: '#1a1a1a',
+                  border: '1px solid rgba(255, 255, 255, 0.6)',
+                  outline: 'none',
+                  textShadow: 'none'
+                }}>Pro</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content Area */}
+        <main style={{ flex: 1, overflowY: 'auto', paddingBottom: '2rem' }}>
+          <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '1.5rem 1.5rem' }}>
+            {renderTabContent()}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default SakhiDashboard;

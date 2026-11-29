@@ -589,10 +589,40 @@ export function saveReflection(
 export function signOut(storage: StorageAdapter = getBrowserStorage()): void {
   clearActiveSession(storage);
   storage.removeItem(REMEMBERED_KEY);
+  if (USE_COGNITO) {
+    cognitoSignOut().catch(() => {});
+  }
 }
 
 export function tryRestoreSession(
   storage: StorageAdapter = getBrowserStorage()
 ): SakhiUser | null {
   return getActiveSession(storage);
+}
+
+export async function restoreCognitoSession(
+  storage: StorageAdapter = getBrowserStorage()
+): Promise<SakhiUser | null> {
+  const existing = getActiveSession(storage);
+  if (existing) return existing;
+
+  if (USE_COGNITO) {
+    try {
+      const user = await cognitoGetCurrentUser();
+      if (user) {
+        const sakhiUser: SakhiUser = {
+          id: user.id,
+          fullName: user.fullName || '',
+          email: user.email,
+          phone: user.phone,
+          createdAt: user.createdAt,
+        };
+        storage.setItem(SESSION_KEY, JSON.stringify(sakhiUser));
+        return sakhiUser;
+      }
+    } catch {
+      // Not logged in with Cognito
+    }
+  }
+  return null;
 }

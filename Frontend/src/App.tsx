@@ -7,7 +7,7 @@ import { OnboardingFlip } from './components/layout/OnboardingFlip';
 import { PlatinumCinemaStage } from './components/canvas/PlatinumCinemaStage';
 import { SakhiWordmarkReveal } from './components/canvas/SakhiWordmarkReveal';
 import { AuthFlowWrapper } from './components/auth/AuthFlowWrapper';
-import { signOut, tryRestoreSession, type SakhiUser } from './utils/authLogic';
+import { signOut, tryRestoreSession, restoreCognitoSession, type SakhiUser } from './utils/authLogic';
 import { AnimatePresence, motion } from 'motion/react';
 import { Pause, Play, RotateCcw, MessageCircle, X } from 'lucide-react';
 
@@ -20,12 +20,21 @@ export default function App() {
   const [motionPaused, setMotionPaused] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
 
-  // Always start with landing page - clear any cached state
+  // Restore session on browser refresh so users remain signed in
   useEffect(() => {
-    // Clear any problematic cached state
-    sessionStorage.clear();
-    // Always start on landing page
-    setAppState('landing');
+    const existing = tryRestoreSession();
+    if (existing) {
+      setUser(existing);
+      setAppState('main');
+      return;
+    }
+
+    restoreCognitoSession().then((cognitoUser) => {
+      if (cognitoUser) {
+        setUser(cognitoUser);
+        setAppState('main');
+      }
+    });
   }, []);
 
   const handleEnterFromLanding = () => {

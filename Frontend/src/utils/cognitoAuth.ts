@@ -182,7 +182,30 @@ export async function cognitoSignIn(
       password: params.password,
     };
 
-    const result = await signIn(signInInput);
+    let result;
+    try {
+      result = await signIn(signInInput);
+    } catch (signInErr: any) {
+      if (
+        signInErr.name === 'UserAlreadyAuthenticatedException' ||
+        signInErr.message?.toLowerCase().includes('already a signed in user') ||
+        signInErr.message?.toLowerCase().includes('already authenticated')
+      ) {
+        // User already has an active Cognito session
+        const currentUser = await cognitoGetCurrentUser().catch(() => null);
+        if (currentUser) {
+          if (params.rememberMe) {
+            localStorage.setItem('sakhi_remembered_email', params.email.toLowerCase().trim());
+          }
+          return { success: true, user: currentUser };
+        }
+        // If retrieving details failed, cleanly sign out and retry
+        await amplifySignOut({ global: false }).catch(() => {});
+        result = await signIn(signInInput);
+      } else {
+        throw signInErr;
+      }
+    }
 
     if (!result.isSignedIn) {
       return {

@@ -2,9 +2,12 @@
   "name": "sakhi-codewizz",
   "version": "1.0.0",
   "private": true,
+  "workspaces": [
+    "Frontend"
+  ],
   "scripts": {
     "install:all": "npm --prefix Backend install && npm --prefix Frontend install",
-    "build": "npm --prefix Frontend install && npm --prefix Frontend run build",
+    "build": "npm --prefix Frontend run build",
     "dev": "npm --prefix Frontend run dev",
     "test": "npm --prefix Frontend test"
   }

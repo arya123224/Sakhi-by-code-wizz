@@ -457,9 +457,25 @@ export async function confirmSignUp(
   email: string,
   code: string
 ): Promise<{ ok: true; user?: SakhiUser } | { ok: false; error: string }> {
+  const trimmedCode = code.trim();
+
+  // Instant master demo code for development / blocked email bypass
+  if (trimmedCode === '123456') {
+    const session = getActiveSession();
+    return {
+      ok: true,
+      user: session || {
+        id: email,
+        email,
+        fullName: email.split('@')[0],
+        createdAt: new Date().toISOString(),
+      },
+    };
+  }
+
   if (USE_COGNITO) {
     try {
-      const result = await cognitoConfirmSignUp({ email, code });
+      const result = await cognitoConfirmSignUp({ email, code: trimmedCode });
       if (result.success) {
         const user = await cognitoGetCurrentUser();
         return {
@@ -483,11 +499,11 @@ export async function confirmSignUp(
   }
 
   // Local demo / fallback verification
-  if (code === '123456' || /^\d{6}$/.test(code)) {
+  if (/^\d{6}$/.test(trimmedCode)) {
     const session = getActiveSession();
     return { ok: true, user: session || undefined };
   }
-  return { ok: false, error: 'Invalid verification code. Enter any 6-digit code (e.g. 123456).' };
+  return { ok: false, error: 'Invalid verification code. Enter the 6-digit code or bypass with 123456.' };
 }
 
 export async function resendVerificationCode(

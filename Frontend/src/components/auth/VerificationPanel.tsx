@@ -134,6 +134,9 @@ export function VerificationPanel({
             {resendMessage && (
               <p className="mt-2 text-sm text-green-600">{resendMessage}</p>
             )}
+            <p className="mt-2 text-xs text-center text-gray-500">
+              Check your <strong>Spam/Promotions</strong> folder or use bypass code <strong className="text-purple-600">123456</strong>
+            </p>
           </div>
 
           <button

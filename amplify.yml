@@ -3,7 +3,8 @@ frontend:
   phases:
     preBuild:
       commands:
-        - npm install
+        - npm --prefix Frontend install --include=optional
+        - npm --prefix Backend install
     build:
       commands:
         - npm run build
@@ -11,8 +12,3 @@ frontend:
     baseDirectory: dist
     files:
       - '**/*'
-  cache:
-    paths:
-      - node_modules/**/*
-      - Frontend/node_modules/**/*
-      - Backend/node_modules/**/*

@@ -3,7 +3,7 @@ frontend:
   phases:
     preBuild:
       commands:
-        - npm --prefix Frontend install --include=optional
+        - npm --prefix Frontend install --include=optional @rolldown/binding-linux-x64-gnu@1.3.4
         - npm --prefix Backend install
     build:
       commands:

@@ -5,10 +5,44 @@ import {
   Navigation, MessageCircle, CheckCircle, Loader
 } from 'lucide-react';
 
+const SAKHI_SOS_CONTACTS_KEY = 'sakhi_emergency_contacts';
+
+const getInitialContacts = () => {
+  try {
+    const raw = localStorage.getItem(SAKHI_SOS_CONTACTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {
+    console.warn('Failed to parse saved emergency contacts:', e);
+  }
+
+  // Fallback to Profile SOS if available
+  try {
+    const profileRaw = localStorage.getItem('sakhi_user_profile');
+    if (profileRaw) {
+      const p = JSON.parse(profileRaw);
+      if (p.parentsName && p.parentsPhone) {
+        return [{
+          id: 'primary-profile-contact',
+          name: p.parentsName,
+          relationship: 'Emergency Contact',
+          phone: p.parentsPhone.startsWith('+91') ? p.parentsPhone : `+91${p.parentsPhone.replace(/\D/g, '')}`,
+          email: p.parentsEmail || null,
+          isPrimary: true
+        }];
+      }
+    }
+  } catch (e) {}
+
+  return [];
+};
+
 export const EmergencySosTab = () => {
-  const [contacts, setContacts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [contacts, setContacts] = useState(() => getInitialContacts());
+  const [loading, setLoading] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(() => getInitialContacts().length === 0);
   const [showEditMode, setShowEditMode] = useState(false);
   const [editingContact, setEditingContact] = useState(null);
   const [sosActive, setSOSActive] = useState(false);
@@ -33,14 +67,25 @@ export const EmergencySosTab = () => {
 
   const fetchContacts = async () => {
     try {
-      const response = await fetch('http://localhost:3001/api/sos/contacts', { credentials: 'include' });
+      const local = getInitialContacts();
+      if (local.length > 0) {
+        setContacts(local);
+        setShowOnboarding(false);
+      }
+
+      // Try background sync with backend if available
+      const response = await fetch('/api/sos/contacts', { credentials: 'include' });
       if (response.ok) {
         const data = await response.json();
-        setContacts(data);
-        setShowOnboarding(data.length === 0);
+        if (Array.isArray(data) && data.length > 0) {
+          setContacts(data);
+          localStorage.setItem(SAKHI_SOS_CONTACTS_KEY, JSON.stringify(data));
+          setShowOnboarding(false);
+        }
       }
     } catch (error) {
-      console.error('Error fetching contacts:', error);
+      // Backend is offline or static hosting - keep local contacts
+      console.log('Backend sync offline, using local emergency contacts.');
     } finally {
       setLoading(false);
     }
@@ -70,45 +115,55 @@ export const EmergencySosTab = () => {
       return;
     }
 
-    try {
-      const contactData = {
-        name: formData.name.trim(),
-        relationship: formData.relationship.trim(),
-        phone: `+91${formData.phone.trim()}`,
-        email: formData.email.trim() || null,
-        isPrimary: contacts.length === 0
-      };
+    const contactData = {
+      id: editingContact ? editingContact.id : `sos_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: formData.name.trim(),
+      relationship: formData.relationship.trim(),
+      phone: `+91${formData.phone.trim().replace(/^\+91/, '')}`,
+      email: formData.email.trim() || null,
+      isPrimary: editingContact ? Boolean(editingContact.isPrimary) : contacts.length === 0
+    };
 
-      let response;
+    // 1. Immediately persist to localStorage and local state (fail-safe)
+    let updatedContacts;
+    if (editingContact) {
+      updatedContacts = contacts.map(c => c.id === editingContact.id ? contactData : c);
+    } else {
+      updatedContacts = [...contacts, contactData];
+    }
+    setContacts(updatedContacts);
+    try {
+      localStorage.setItem(SAKHI_SOS_CONTACTS_KEY, JSON.stringify(updatedContacts));
+    } catch (e) {
+      console.warn('Storage save failed:', e);
+    }
+
+    // Reset UI state smoothly
+    setFormData({ name: '', relationship: '', phone: '', email: '' });
+    setEditingContact(null);
+    setShowOnboarding(false);
+    setShowEditMode(false);
+
+    // 2. Background sync to backend if API is running
+    try {
       if (editingContact) {
-        response = await fetch(`http://localhost:3001/api/sos/contacts/${editingContact.id}`, {
+        await fetch(`/api/sos/contacts/${editingContact.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify(contactData)
         });
       } else {
-        response = await fetch('http://localhost:3001/api/sos/contacts', {
+        await fetch('/api/sos/contacts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify(contactData)
         });
       }
-
-      if (response.ok) {
-        await fetchContacts();
-        setFormData({ name: '', relationship: '', phone: '', email: '' });
-        setEditingContact(null);
-        setShowOnboarding(false);
-        setShowEditMode(false);
-      } else {
-        const error = await response.json();
-        alert(error.error || 'Failed to save contact');
-      }
-    } catch (error) {
-      console.error('Error saving contact:', error);
-      alert('Failed to save contact. Please try again.');
+    } catch (backendError) {
+      // Backend is optional on static web deployments
+      console.log('Saved to local storage, backend sync optional.');
     }
   };
 
@@ -125,16 +180,20 @@ export const EmergencySosTab = () => {
 
   const handleDeleteContact = async (contactId) => {
     if (!confirm('Are you sure you want to delete this contact?')) return;
+    const updated = contacts.filter(c => c.id !== contactId);
+    setContacts(updated);
     try {
-      const response = await fetch(`http://localhost:3001/api/sos/contacts/${contactId}`, {
+      localStorage.setItem(SAKHI_SOS_CONTACTS_KEY, JSON.stringify(updated));
+    } catch (e) {}
+    if (updated.length === 0) setShowOnboarding(true);
+
+    try {
+      await fetch(`/api/sos/contacts/${contactId}`, {
         method: 'DELETE',
         credentials: 'include'
       });
-      if (response.ok) await fetchContacts();
-      else alert('Failed to delete contact');
     } catch (error) {
-      console.error('Error deleting contact:', error);
-      alert('Failed to delete contact. Please try again.');
+      console.log('Deleted locally, backend sync optional.');
     }
   };
 

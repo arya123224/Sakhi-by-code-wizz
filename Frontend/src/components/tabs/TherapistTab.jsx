@@ -138,8 +138,9 @@ export const TherapistTab = () => {
     } catch (err) {
       console.warn('Backend call failed, checking direct Groq/LLM connection:', err);
       
-      const groqKey = typeof import.meta !== 'undefined' && import.meta.env?.VITE_GROQ_API_KEY ? import.meta.env.VITE_GROQ_API_KEY.trim() : '';
-      const openRouterKey = typeof import.meta !== 'undefined' && import.meta.env?.VITE_OPENROUTER_API_KEY ? import.meta.env.VITE_OPENROUTER_API_KEY.trim() : '';
+      const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+      const groqKey = (env.VITE_GROQ_API_KEY || env.GROQ_API_KEY || '').trim();
+      const openRouterKey = (env.VITE_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '').trim();
       
       let directReply = null;
 

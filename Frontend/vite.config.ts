@@ -8,6 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export default defineConfig({
+  envPrefix: ['VITE_', 'USER_POOL', 'REGION', 'GROQ', 'OPENROUTER', 'GEMINI'],
   plugins: [
     react(),
     tailwindcss(),

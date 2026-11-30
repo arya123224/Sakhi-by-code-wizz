@@ -67,6 +67,16 @@ export default function App() {
   };
 
   const handleOpenChatbot = () => {
+    try {
+      const savedSia = localStorage.getItem('sakhi_sia_chat_history');
+      if (savedSia) {
+        const parsed = JSON.parse(savedSia);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setAppState('chatbot');
+          return;
+        }
+      }
+    } catch (e) {}
     setAppState('sia-intro');
   };
 

@@ -61,8 +61,20 @@ export const EmergencySosTab = () => {
   }, []);
 
   const loadUserName = () => {
-    const storedName = localStorage.getItem('userName') || localStorage.getItem('userEmail')?.split('@')[0];
-    if (storedName) setUserName(storedName);
+    try {
+      const profileRaw = localStorage.getItem('sakhi_user_profile');
+      if (profileRaw) {
+        const p = JSON.parse(profileRaw);
+        if (p.name && p.name.trim()) { setUserName(p.name.trim()); return; }
+      }
+      const sessionRaw = localStorage.getItem('sakhi_session');
+      if (sessionRaw) {
+        const s = JSON.parse(sessionRaw);
+        if (s.fullName && s.fullName.trim()) { setUserName(s.fullName.trim()); return; }
+      }
+      const storedName = localStorage.getItem('userName') || localStorage.getItem('userEmail')?.split('@')[0];
+      if (storedName) setUserName(storedName);
+    } catch (e) {}
   };
 
   const fetchContacts = async () => {
@@ -236,35 +248,96 @@ export const EmergencySosTab = () => {
     setShowOnboarding(false);
     setFormData({ name: '', relationship: '', phone: '', email: '' });
   };
+  const fetchIpLocation = async () => {
+    try {
+      const res = await fetch('https://ipwho.is/');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.latitude && data.longitude) {
+          return {
+            latitude: data.latitude,
+            longitude: data.longitude,
+            accuracy: 500,
+            city: data.city,
+            region: data.region || data.country
+          };
+        }
+      }
+    } catch (e) {
+      console.warn('IP location fetch failed:', e);
+    }
+    try {
+      const res2 = await fetch('https://ipapi.co/json/');
+      if (res2.ok) {
+        const data2 = await res2.json();
+        if (data2.latitude && data2.longitude) {
+          return {
+            latitude: data2.latitude,
+            longitude: data2.longitude,
+            accuracy: 500,
+            city: data2.city,
+            region: data2.region || data2.country_name
+          };
+        }
+      }
+    } catch (e2) {}
+    return null;
+  };
+
   const getLocation = () => {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
+      setLocationStatus('fetching');
+
       if (!navigator.geolocation) {
-        reject(new Error('Geolocation is not supported by your browser'));
+        fetchIpLocation().then(ipLoc => {
+          if (ipLoc) {
+            setLocationData(ipLoc);
+            setLocationStatus('success');
+            resolve(ipLoc);
+          } else {
+            setLocationStatus('error');
+            resolve(null);
+          }
+        });
         return;
       }
-      setLocationStatus('fetching');
+
+      let finished = false;
+
+      // Try browser geolocation with standard accuracy (Wi-Fi/IP triangulation works instantly on laptops)
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          const locationData = {
+          if (finished) return;
+          finished = true;
+          const loc = {
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
             accuracy: position.coords.accuracy
           };
-          setLocationData(locationData);
+          setLocationData(loc);
           setLocationStatus('success');
-          resolve(locationData);
+          resolve(loc);
         },
-        (error) => {
-          console.error('Geolocation error:', error);
-          if (error.code === error.PERMISSION_DENIED) {
-            setLocationStatus('denied');
-            reject(new Error('Location access denied'));
+        async (error) => {
+          console.warn('Browser geolocation failed, switching to IP geolocation:', error);
+          if (finished) return;
+          finished = true;
+
+          const ipLoc = await fetchIpLocation();
+          if (ipLoc) {
+            setLocationData(ipLoc);
+            setLocationStatus('success');
+            resolve(ipLoc);
           } else {
-            setLocationStatus('error');
-            reject(new Error('Unable to retrieve location'));
+            if (error.code === error.PERMISSION_DENIED) {
+              setLocationStatus('denied');
+            } else {
+              setLocationStatus('error');
+            }
+            resolve(null);
           }
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
       );
     });
   };
@@ -274,9 +347,9 @@ export const EmergencySosTab = () => {
     const dateStr = now.toLocaleDateString('en-IN');
     const timeStr = now.toLocaleTimeString('en-IN');
     let message = `🚨 SAKHI EMERGENCY ALERT 🚨\n\nI need immediate assistance.\n\nName: ${userName}\n`;
-    if (location) {
+    if (location && location.latitude && location.longitude) {
       const mapsLink = `https://www.google.com/maps?q=${location.latitude},${location.longitude}`;
-      message += `Current Location: ${mapsLink}\n`;
+      message += `Current Location: ${mapsLink}${location.city ? ` (${location.city}, ${location.region || ''})` : ''}\n`;
     } else {
       message += `Current Location: Unable to retrieve location\n`;
     }
@@ -304,13 +377,15 @@ export const EmergencySosTab = () => {
     setShowConfirmDialog(false);
     setSOSActive(true);
     setAlertsSent(new Set());
-    try {
-      const location = await getLocation();
+    const location = await getLocation();
+    const message = generateEmergencyMessage(location);
+    setEmergencyMessage(message);
+  };
+
+  const handleRetryLocation = async () => {
+    const location = await getLocation();
+    if (location) {
       const message = generateEmergencyMessage(location);
-      setEmergencyMessage(message);
-    } catch (error) {
-      console.error('Location error:', error);
-      const message = generateEmergencyMessage(null);
       setEmergencyMessage(message);
     }
   };
@@ -386,11 +461,11 @@ export const EmergencySosTab = () => {
           WebkitBackdropFilter: 'blur(20px) saturate(180%)',
           border: '1px solid rgba(255, 255, 255, 0.3)'
         }}>
-          <div className="flex items-center gap-3">
-            {locationStatus === 'fetching' && (<><Loader className="w-5 h-5 animate-spin text-blue-600" /><span className="text-gray-900 font-medium">Fetching your location...</span></>)}
-            {locationStatus === 'success' && (<><CheckCircle className="w-5 h-5 text-green-600" /><span className="text-gray-900 font-medium">Location retrieved successfully</span>{locationData && (<a href={`https://www.google.com/maps?q=${locationData.latitude},${locationData.longitude}`} target="_blank" rel="noopener noreferrer" className="ml-auto text-blue-600 hover:text-blue-700 text-sm font-medium">View on Map →</a>)}</>)}
-            {locationStatus === 'denied' && (<><AlertCircle className="w-5 h-5 text-orange-600" /><span className="text-gray-900 font-medium">Location access denied - alerts will be sent without location</span></>)}
-            {locationStatus === 'error' && (<><AlertCircle className="w-5 h-5 text-orange-600" /><span className="text-gray-900 font-medium">Unable to retrieve location - alerts will be sent without location</span></>)}
+          <div className="flex items-center gap-3 flex-wrap">
+            {locationStatus === 'fetching' && (<><Loader className="w-5 h-5 animate-spin text-blue-600" /><span className="text-gray-900 font-medium">Fetching your precise location...</span></>)}
+            {locationStatus === 'success' && (<><CheckCircle className="w-5 h-5 text-green-600" /><span className="text-gray-900 font-medium">Location retrieved successfully {locationData?.city ? `(${locationData.city})` : ''}</span>{locationData && (<a href={`https://www.google.com/maps?q=${locationData.latitude},${locationData.longitude}`} target="_blank" rel="noopener noreferrer" className="ml-auto text-blue-600 hover:text-blue-700 text-sm font-semibold underline">View on Google Maps →</a>)}</>)}
+            {locationStatus === 'denied' && (<><AlertCircle className="w-5 h-5 text-orange-600" /><span className="text-gray-900 font-medium">Location permission blocked in browser</span><button onClick={handleRetryLocation} className="ml-auto px-3 py-1 bg-white/80 hover:bg-white text-xs font-semibold text-gray-800 rounded-lg shadow-sm border border-gray-200">Retry</button></>)}
+            {locationStatus === 'error' && (<><AlertCircle className="w-5 h-5 text-orange-600" /><span className="text-gray-900 font-medium">Unable to get GPS, using network location</span><button onClick={handleRetryLocation} className="ml-auto px-3 py-1 bg-white/80 hover:bg-white text-xs font-semibold text-gray-800 rounded-lg shadow-sm border border-gray-200">Retry</button></>)}
           </div>
         </div>
 

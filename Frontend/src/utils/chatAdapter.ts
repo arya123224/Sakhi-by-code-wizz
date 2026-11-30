@@ -218,7 +218,88 @@ export async function sendChatRequest(params: {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err;
     }
-    console.warn('[ChatAdapter] API call failed, falling back to Sia AI companion:', err);
+    console.warn('[ChatAdapter] API call failed, attempting direct LLM fallback for Sia:', err);
+  }
+
+  // Direct LLM connection fallback for Sia with full conversation memory
+  try {
+    const env = typeof import.meta !== 'undefined' && import.meta.env ? (import.meta.env as any) : {};
+    const groqKey = (env.VITE_GROQ_API_KEY || env.GROQ_API_KEY || '').trim();
+    const openRouterKey = (env.VITE_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '').trim();
+
+    const formattedHistory = history
+      .filter((m) => m.content && m.status !== 'error')
+      .slice(-8)
+      .map((m) => ({
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content: m.content,
+      }));
+
+    if (groqKey && !groqKey.includes('your_groq')) {
+      const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          messages: [
+            {
+              role: 'system',
+              content:
+                "You are Sia, a warm, caring, empathetic sisterly wellness companion for women. You help with menstrual cycle health, emotional wellbeing, fitness, self-care, and daily encouragement. Remember the conversation context and speak kindly, naturally, and supportively.",
+            },
+            ...formattedHistory,
+            { role: 'user', content: userText },
+          ],
+          temperature: 0.65,
+          max_tokens: 1024,
+        }),
+        signal,
+      });
+
+      if (groqRes.ok) {
+        const groqData = await groqRes.json();
+        const reply = groqData.choices?.[0]?.message?.content?.trim();
+        if (reply) return reply;
+      }
+    }
+
+    if (openRouterKey && !openRouterKey.includes('your_openrouter')) {
+      const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${openRouterKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'google/gemini-2.0-flash-exp:free',
+          messages: [
+            {
+              role: 'system',
+              content:
+                "You are Sia, an empathetic sisterly companion for women. Guide user warmly and remember conversation context.",
+            },
+            ...formattedHistory,
+            { role: 'user', content: userText },
+          ],
+          max_tokens: 1024,
+        }),
+        signal,
+      });
+
+      if (orRes.ok) {
+        const orData = await orRes.json();
+        const reply = orData.choices?.[0]?.message?.content?.trim();
+        if (reply) return reply;
+      }
+    }
+  } catch (llmErr) {
+    if (llmErr instanceof DOMException && llmErr.name === 'AbortError') {
+      throw llmErr;
+    }
+    console.warn('[ChatAdapter] Direct LLM inference fallback failed:', llmErr);
   }
 
   // Graceful fallback to Sia companion response

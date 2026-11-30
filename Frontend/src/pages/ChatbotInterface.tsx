@@ -62,7 +62,12 @@ export function ChatbotInterface() {
       const saved = window.localStorage.getItem(SAKHI_SIA_CHAT_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((m: ChatMessage) => ({
+            ...m,
+            status: m.status === 'streaming' ? 'complete' : m.status,
+          }));
+        }
       }
     } catch {
       // Storage access error
@@ -78,10 +83,8 @@ export function ChatbotInterface() {
 
   useEffect(() => {
     try {
-      if (messages.length > 0) {
+      if (messages && messages.length > 0) {
         window.localStorage.setItem(SAKHI_SIA_CHAT_KEY, JSON.stringify(messages));
-      } else {
-        window.localStorage.removeItem(SAKHI_SIA_CHAT_KEY);
       }
     } catch {
       // Storage access error

@@ -90,14 +90,27 @@ export const EmergencySosTab = () => {
       setLoading(false);
     }
   };
-  const validatePhone = (phone) => /^[0-9]{10}$/.test(phone);
+  const cleanPhoneDigits = (phone) => {
+    let digits = (phone || '').replace(/\D/g, '');
+    if (digits.length === 12 && digits.startsWith('91')) {
+      digits = digits.slice(2);
+    } else if (digits.length === 11 && digits.startsWith('0')) {
+      digits = digits.slice(1);
+    }
+    return digits;
+  };
+
+  const validatePhone = (phone) => cleanPhoneDigits(phone).length === 10;
 
   const validateForm = () => {
     const errors = {};
     if (!formData.name.trim()) errors.name = 'Name is required';
     if (!formData.relationship.trim()) errors.relationship = 'Relationship is required';
-    if (!formData.phone.trim()) errors.phone = 'Phone number is required';
-    else if (!validatePhone(formData.phone)) errors.phone = 'Please enter a valid 10-digit phone number';
+    if (!formData.phone.trim()) {
+      errors.phone = 'Phone number is required';
+    } else if (!validatePhone(formData.phone)) {
+      errors.phone = 'Please enter a valid 10-digit mobile number';
+    }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -109,17 +122,26 @@ export const EmergencySosTab = () => {
   };
 
   const handleSaveContact = async () => {
-    if (!validateForm()) return;
+    if (!validateForm()) {
+      const errList = [];
+      if (!formData.name.trim()) errList.push('Name is required');
+      if (!formData.relationship.trim()) errList.push('Relationship is required');
+      if (!formData.phone.trim() || !validatePhone(formData.phone)) errList.push('Valid 10-digit phone number is required');
+      alert('Please check the form:\n• ' + errList.join('\n• '));
+      return;
+    }
+
     if (contacts.length >= 4 && !editingContact) {
       alert('Maximum 4 emergency contacts allowed');
       return;
     }
 
+    const cleanedDigits = cleanPhoneDigits(formData.phone);
     const contactData = {
       id: editingContact ? editingContact.id : `sos_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       name: formData.name.trim(),
       relationship: formData.relationship.trim(),
-      phone: `+91${formData.phone.trim().replace(/^\+91/, '')}`,
+      phone: `+91${cleanedDigits}`,
       email: formData.email.trim() || null,
       isPrimary: editingContact ? Boolean(editingContact.isPrimary) : contacts.length === 0
     };
@@ -138,11 +160,24 @@ export const EmergencySosTab = () => {
       console.warn('Storage save failed:', e);
     }
 
+    // Also sync to Profile
+    try {
+      const profileRaw = localStorage.getItem('sakhi_user_profile');
+      if (profileRaw) {
+        const p = JSON.parse(profileRaw);
+        p.parentsName = contactData.name;
+        p.parentsPhone = contactData.phone;
+        if (contactData.email) p.parentsEmail = contactData.email;
+        localStorage.setItem('sakhi_user_profile', JSON.stringify(p));
+      }
+    } catch (e) {}
+
     // Reset UI state smoothly
     setFormData({ name: '', relationship: '', phone: '', email: '' });
     setEditingContact(null);
     setShowOnboarding(false);
     setShowEditMode(false);
+    alert('✅ Emergency contact saved successfully!');
 
     // 2. Background sync to backend if API is running
     try {
@@ -450,7 +485,7 @@ export const EmergencySosTab = () => {
               <label className="block text-sm font-semibold text-gray-900 mb-2">Phone Number <span className="text-red-500">*</span></label>
               <div className="flex gap-2">
                 <div className="px-4 py-3 bg-gray-100 rounded-xl font-semibold text-gray-700 border-2 border-gray-200">+91</div>
-                <input type="tel" name="phone" value={formData.phone} onChange={handleInputChange} placeholder="10-digit mobile number" maxLength="10" className="flex-1 px-4 py-3 rounded-xl border-2 border-purple-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all" />
+                <input type="tel" name="phone" value={formData.phone} onChange={handleInputChange} placeholder="10-digit mobile number" maxLength="14" className="flex-1 px-4 py-3 rounded-xl border-2 border-purple-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all" />
               </div>
               {formErrors.phone && (<p className="text-red-500 text-sm mt-1">{formErrors.phone}</p>)}
             </div>
@@ -505,7 +540,7 @@ export const EmergencySosTab = () => {
               <label className="block text-sm font-semibold text-gray-900 mb-2">Phone Number <span className="text-red-500">*</span></label>
               <div className="flex gap-2">
                 <div className="px-4 py-3 bg-gray-100 rounded-xl font-semibold text-gray-700 border-2 border-gray-200">+91</div>
-                <input type="tel" name="phone" value={formData.phone} onChange={handleInputChange} placeholder="10-digit mobile number" maxLength="10" className="flex-1 px-4 py-3 rounded-xl border-2 border-purple-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all" />
+                <input type="tel" name="phone" value={formData.phone} onChange={handleInputChange} placeholder="10-digit mobile number" maxLength="14" className="flex-1 px-4 py-3 rounded-xl border-2 border-purple-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 outline-none transition-all" />
               </div>
               {formErrors.phone && (<p className="text-red-500 text-sm mt-1">{formErrors.phone}</p>)}
             </div>

@@ -144,9 +144,29 @@ export async function handleChatRequest(body: any): Promise<any> {
           }
         }
       } else if (apiKey) {
-        const openRouterReply = await callOpenRouter(messages, apiKey);
-        reply = openRouterReply.reply;
-        modelUsed = openRouterReply.model;
+        try {
+          const openRouterReply = await callOpenRouter(messages, apiKey);
+          reply = openRouterReply.reply;
+          modelUsed = openRouterReply.model;
+        } catch (openRouterErr) {
+          if (groqService.isConfigured()) {
+            reply = await groqService.chatCompletion(messages, {
+              temperature: 0.8,
+              maxTokens: 2048,
+              topP: 0.9,
+            });
+            modelUsed = 'Groq - ' + env.GROQ_MODEL;
+          } else {
+            throw openRouterErr;
+          }
+        }
+      } else if (groqService.isConfigured()) {
+        reply = await groqService.chatCompletion(messages, {
+          temperature: 0.8,
+          maxTokens: 2048,
+          topP: 0.9,
+        });
+        modelUsed = 'Groq - ' + env.GROQ_MODEL;
       } else {
         return getFallbackResponse(selectedPersona, clinicalAssessment, vitalSnapshot, message);
       }
@@ -371,14 +391,16 @@ To help me evaluate this accurately and provide you with targeted, evidence-base
 Please share any additional details, and I will guide you through clinical relief steps and safety checks.`;
     }
   } else {
-    if (/\b(period|cramp|bleed|flow|pms|pain)\b/i.test(query)) {
+    if (/\b(left\s*out|leftout|exclude[d]?|ignored?|difficult to (be|deal)|didn'?t expect.*friend|too much|burden|not good enough)\b/i.test(query)) {
+      fallbackReply = `Come sit with me for a second 🫂💗 Feeling left out by friends you trusted genuinely hurts, and needing closeness or consideration does NOT make you "too difficult." Tell me what happened—I'm right here listening.`;
+    } else if (/\b(period|cramp|bleed|flow|pms|pain)\b/i.test(query)) {
       fallbackReply = `I hear you, sweetheart! 🌸 During your period, your body is doing intense inner renewal. Cozy up with a warm heating pad, sip warm chamomile or ginger tea, and let yourself rest guilt-free. You are a warrior, but today you deserve gentle care!`;
     } else if (/\b(anxious|stress|overwhelm|scared|nervous)\b/i.test(query)) {
       fallbackReply = `Take a slow, deep breath with me right now. Inhale starlight... and exhale the weight of the day. ✨ You are safe in our sanctuary. You don't have to have everything figured out this minute. What's one little thing that would make you smile right now?`;
-    } else if (/\b(sad|lonely|heartbreak|cry)\b/i.test(query)) {
-      fallbackReply = `Sending you the biggest virtual hug, bestie. 💖 It's so okay to cry and let it all out. You are worthy, loved, and never alone in this sisterhood. Put on your comfiest clothes and take all the time you need.`;
+    } else if (/\b(sad|lonely|heartbreak|cry|hurt|upset|disappoint)\b/i.test(query)) {
+      fallbackReply = `Sending you the biggest virtual hug, bestie. 💖 It's okay to let it all out when people or days disappoint you. You are worthy, loved, and never alone here. Talk to me—what's weighing heaviest on your heart?`;
     } else {
-      fallbackReply = `Hi bestie! 🌸 I'm Sia, your personal health and sisterhood companion. I'm here to listen, hype you up, and help you navigate cycle health, self-care, and daily joy. What's on your mind today?`;
+      fallbackReply = `I hear you, bestie 🌸 Tell me a bit more about what's happening with you right now—whether you want cozy comfort, someone to vent to, or to celebrate a win, I'm right here for you.`;
     }
   }
   

@@ -112,3 +112,15 @@ test('detectConversationPersona keeps Sia as pure Sia by default and allows expl
   const explicitMaya = detectConversationPersona('Ask Dr. Maya what I should do', [], 'sia', 'auto');
   assert.equal(explicitMaya.persona, 'maya');
 });
+
+test('generateDemoReply validates distress when user mentions feeling left out by friends instead of celebrating', () => {
+  const msg = "Sometimes I feel too leftout. Am I too difficult to be there with!didn't expect this from my friends";
+  const reply1 = generateDemoReply(msg, 0, 'sia');
+  assert.ok(!reply1.toLowerCase().includes('glowing, gorgeous'));
+  assert.ok(/left out|too difficult|stings|hurt|include you/i.test(reply1));
+
+  const reply2 = generateDemoReply(msg, 0, 'sia', [
+    { id: 'a1', role: 'assistant', content: reply1, timestamp: '8:02 AM' },
+  ]);
+  assert.notEqual(reply2, reply1);
+});

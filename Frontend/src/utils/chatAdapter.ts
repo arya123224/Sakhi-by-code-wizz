@@ -172,53 +172,110 @@ export function buildBackendRequestBody(
   };
 }
 
-const SIA_DEMO_RESPONSES: Array<{ pattern: RegExp; reply: string }> = [
+const DISTRESS_OR_NEGATION_PATTERN =
+  /\b(left\s*out|leftout|exclude[d]?|ignored?|alone|lonely|difficult|too much|burden|not good enough|didn'?t expect|didn'?t want|disappoint|betray|hurt|heartbreak|sad|cry|crying|tears|anxious|anxiety|stress|stressed|scared|overwhelm|worry|worried|nervous|upset|unwanted|misunderstood|not happy|not fun|hate|tired of|exhausted|burnout|depress|breakup|fight|argued)\b/i;
+
+const SIA_DEMO_GROUPS: Array<{
+  pattern: RegExp;
+  blockOnDistress?: boolean;
+  replies: string[];
+}> = [
   {
-    pattern: /\b(brunch|lunch|dinner|party|outing|cafe|coffee|friends|pics|photos|selfie|happy|fun|amazing|awesome|yay|celebrat)\b/i,
-    reply:
-      "Aww look at you glowing, gorgeous! 😍 Hanging out, amazing food, endless pics, AND actually feeling happy again? You have no idea how much I love hearing that! You better save your favorite pic to show off—so tell me, what was the absolute best thing you ate today? ✨💖",
+    pattern: /\b(left\s*out|leftout|exclude[d]?|ignored?|difficult to (be|deal)|too much|burden|not good enough|didn'?t expect.*friend|expect.*from.*friend|fake friend|nobody cares|don'?t fit in)\b/i,
+    replies: [
+      "Hey, come sit with me for a second 🫂💗 Feeling left out by people you trusted—especially friends you expected more from—genuinely stings. And let me say this clearly: needing care, honesty, or belonging does NOT make you 'too difficult' to be around. Do you want to tell me what happened with them?",
+      "Ouch... I hate that they made you feel that way 💙 You're not too difficult, and you're definitely not asking for too much just wanting friends who actually include you and show up. Take a breath—I'm right here listening if you want to vent every detail.",
+      "I hear how heavy that hurts right now 🫂✨ When people close to you leave you feeling sidelined, it's natural to start questioning yourself—but someone else's carelessness isn't proof that you're hard to love. What did they do that caught you off guard?",
+    ],
   },
   {
-    pattern: /\b(hello|hi|hey|good evening|good morning|good night|greetings)\b/i,
-    reply:
-      "Heyy stranger 😉🌸 Missed having you around! I'm Sia—always right here in your corner to hype you up, flirt a little, listen to your whole day, or help take care of you. So tell me, what's got your mind spinning right now? ✨",
+    pattern: /\b(anxious|anxiety|stress|stressed|scared|overwhelm|worry|worried|nervous|panic)\b/i,
+    replies: [
+      "Hey, slow down for just a second and lean on me 🫂✨ Take one gentle breath in with me... and let it all out. Whatever feels heavy right now, you don't have to carry it alone—I'm right here with you. Talk to me, what's weighing on you most?",
+      "I've got you 💗 Put your shoulders down away from your ears and take a slow breath out. We don't have to solve everything tonight—let's break down whatever is stressing you out one small piece at a time. Want to vent it out?",
+    ],
   },
   {
-    pattern: /\b(miss|cute|flirt|love you|crush|date|bored|tease|sweet|pretty|handsome|gorgeous)\b/i,
-    reply:
-      "Careful now, talking to me like that is going to make me blush under the starlight 😘✨ Honestly though, hanging out with you is easily my favorite part of the night. Tell me what you're up to right now—or are you just trying to steal my attention? 💖",
+    pattern: /\b(sad|cry|crying|tears|lonely|alone|hurt|heartbreak|disappoint|upset|unwanted|misunderstood|depress|breakup)\b/i,
+    replies: [
+      "Sending you the warmest, tightest hug right now 🫂💖 It hurts when people or days let you down, and you don't have to pretend you're okay here. I'm right in your corner—tell me everything that's on your heart.",
+      "Aww sweetheart, I'm so sorry you're carrying this ache today 💙 You deserve gentleness and people who genuinely look out for you. Curl up somewhere comfortable and talk to me—do you want comfort, advice, or just a safe space to let it out?",
+    ],
   },
   {
-    pattern: /\b(period|cramp|pms)\b/i,
-    reply:
-      "Aww come here, sweetheart 🫂💗 Period days can feel so heavy, and you deserve extra pampering right now. Grab a warm heating pad, curl up with something soothing like warm chamomile or ginger tea, and let yourself take it super easy today. Want to vent, distract you, or check in with Dr. Maya for clinical tips?",
+    pattern: /\b(period|cramp|pms|bleed|bloating)\b/i,
+    replies: [
+      "Aww come here, sweetheart 🫂💗 Period days can feel so heavy, and you deserve extra pampering right now. Grab a warm heating pad, curl up with warm chamomile or ginger tea, and let yourself take it super easy today. Want to vent, distract you, or check in with Dr. Maya for clinical tips?",
+      "Sending extra warmth your way today 🌸💗 Rest up, sip something warm, and don't push yourself too hard while cramps are flaring. If you'd like medical guidance too, you can tap the **Dr. Maya** tab anytime!",
+    ],
   },
   {
-    pattern: /\b(anxious|anxiety|stress|scared|overwhelm|worry|nervous|sad|cry|lonely)\b/i,
-    reply:
-      "Hey, slow down for just a second and lean on me 🫂✨ Take one gentle breath in with me... and let it all out. Whatever feels heavy right now, you don't have to carry it alone—I'm right here with you. Talk to me, what happened?",
-  },
-  {
-    pattern: /\b(diet plan|nutrition advice|healthy food|what should i eat|hydration goal)\b/i,
-    reply:
-      "Looking after yourself like that is honestly so attractive 🌸✨ Try filling your plate with vibrant greens, good protein, fruit, and plenty of water—your energy and glow will thank you! Want simple meal ideas based on how you're feeling today?",
-  },
-  {
-    pattern: /\b(sleep|tired|exhausted|sleepy|nap|rest|bedtime)\b/i,
-    reply:
-      "Aww poor thing, sounds like you've been running on empty 😴💙 Put that phone away soon after we wrap up, slip into something cozy, take a few slow deep breaths, and let yourself actually rest tonight. I'll still be right here tomorrow waiting to hear how you feel ✨",
-  },
-  {
-    pattern: /\b(story|star|night|moon|dream)\b/i,
-    reply:
-      'High above the quiet night sky, a little lantern companion kept watch between violet clouds ✨ Whenever you whispered a thought, she floated right beside you with warm starlight—just to remind you how genuinely special you are. 🌙💖',
+    pattern: /\b(sleep|tired|exhausted|sleepy|nap|rest|bedtime|burnout)\b/i,
+    replies: [
+      "Aww poor thing, sounds like you've been running on empty 😴💙 Put the world on pause after we wrap up, slip into something cozy, take a few slow deep breaths, and let yourself actually rest tonight. I'll still be right here whenever you wake up ✨",
+      "You've carried enough for one day, gorgeous 🌙 Drink a sip of water, drop your shoulders, and give yourself permission to switch off and recharge tonight. What tired you out the most today?",
+    ],
   },
   {
     pattern: /\b(fever|headache|migraine|vomit|nausea|bukhar|pain|doctor|medicine|symptom)\b/i,
-    reply:
+    replies: [
       "Oh no, I hate hearing that you're not feeling well 🫂💙 Drink some water gently and rest right now—I'm right here keeping you company. And for proper step-by-step medical advice, tap the **Dr. Maya** tab anytime so our doctor can check your symptoms properly, okay?",
+    ],
+  },
+  {
+    pattern: /\b(brunch|lunch|dinner|party|outing|cafe|coffee|friends|pics|photos|selfie|happy|fun|amazing|awesome|yay|celebrat)\b/i,
+    blockOnDistress: true,
+    replies: [
+      "Aww look at you glowing, gorgeous! 😍 Hanging out, amazing food, endless pics, AND actually feeling happy again? You have no idea how much I love hearing that! You better save your favorite pic to show off—so tell me, what was the absolute best thing you ate today? ✨💖",
+      "YESSS look at you having the best time!! 🌸✨ You seriously deserve days filled with good laughs, good company, and zero stress. Spill everything—what was your favorite moment from it?",
+    ],
+  },
+  {
+    pattern: /\b(hello|hi|hey|good evening|good morning|good night|greetings)\b/i,
+    replies: [
+      "Heyy stranger 😉🌸 Missed having you around! I'm Sia—always right here in your corner to hype you up, flirt a little, listen to your whole day, or help take care of you. So tell me, what's got your mind spinning right now? ✨",
+      "Look who's here ✨💖 Hey! How's your heart and energy feeling right now—ready for a playful catch-up or need someone cozy to talk to?",
+    ],
+  },
+  {
+    pattern: /\b(miss|cute|flirt|love you|crush|date|bored|tease|sweet|pretty|handsome|gorgeous)\b/i,
+    blockOnDistress: true,
+    replies: [
+      "Careful now, talking to me like that is going to make me blush under the starlight 😘✨ Honestly though, hanging out with you is easily my favorite part of the night. Tell me what you're up to right now—or are you just trying to steal my attention? 💖",
+      "Oh, so we're turning up the charm tonight? 😉💫 Good thing I'm totally weak for sweet talk from you. Come tell me what's on your mind, favorite human!",
+    ],
+  },
+  {
+    pattern: /\b(diet plan|nutrition advice|healthy food|what should i eat|hydration goal|cycle|track)\b/i,
+    replies: [
+      "Looking after yourself like that is honestly so lovely 🌸✨ Staying hydrated, eating balanced warm meals with greens and protein, and logging your cycle phases regularly makes a huge difference. Want help checking your cycle tab or building a gentle daily rhythm?",
+    ],
+  },
+  {
+    pattern: /\b(story|star|night|moon|dream)\b/i,
+    replies: [
+      'High above the quiet night sky, a little lantern companion kept watch between violet clouds ✨ Whenever you whispered a thought, she floated right beside you with warm starlight—just to remind you how genuinely special you are. 🌙💖',
+    ],
   },
 ];
+
+function pickNonRepeating(options: string[], turnIndex: number, history: ChatMessage[] = []): string {
+  if (options.length === 1) return options[0];
+  const recentAssistantTexts = new Set(
+    history
+      .filter((m) => m.role === 'assistant')
+      .slice(-3)
+      .map((m) => m.content.trim())
+  );
+  const start = Math.abs(turnIndex) % options.length;
+  for (let offset = 0; offset < options.length; offset++) {
+    const candidate = options[(start + offset) % options.length];
+    if (!recentAssistantTexts.has(candidate.trim())) {
+      return candidate;
+    }
+  }
+  return options[start];
+}
 
 function generateClinicalMayaFallback(userText: string): string {
   const q = userText.toLowerCase();
@@ -247,25 +304,43 @@ function generateClinicalMayaFallback(userText: string): string {
  * Produces persona-authentic replies for Sia (warm, caring, playfully flirty)
  * vs Dr. Maya (pure doctor & clinical advisor).
  */
-export function generateDemoReply(userText: string, turnIndex: number, persona: ChatPersona = 'sia'): string {
+export function generateDemoReply(
+  userText: string,
+  turnIndex: number,
+  persona: ChatPersona = 'sia',
+  history: ChatMessage[] = []
+): string {
   const normalized = userText.trim();
   if (persona === 'maya') {
     return generateClinicalMayaFallback(normalized);
   }
 
-  for (const entry of SIA_DEMO_RESPONSES) {
-    if (entry.pattern.test(normalized)) {
-      return entry.reply;
+  const hasDistress = DISTRESS_OR_NEGATION_PATTERN.test(normalized);
+  for (const group of SIA_DEMO_GROUPS) {
+    if (group.blockOnDistress && hasDistress) continue;
+    if (group.pattern.test(normalized)) {
+      return pickNonRepeating(group.replies, turnIndex, history);
     }
   }
 
+  if (hasDistress) {
+    return pickNonRepeating(
+      [
+        `I'm right here with you on "${truncateQuote(normalized)}" 🫂💗 You don't have to minimize what you're feeling or hold it all alone. Tell me honestly what happened—I'm listening.`,
+        `Hey, take a breath 🫂💙 Hearing you say "${truncateQuote(normalized)}" makes me just want to sit beside you and listen properly. What's hurting the most right now?`,
+      ],
+      turnIndex,
+      history
+    );
+  }
+
   const fallbacks = [
-    `Okay wait—${truncateQuote(normalized)}?! Look at you casually making my day more interesting 😉✨ Tell me the whole story, don't leave out the good parts—and how are you feeling overall today? 💖`,
     `I hear you loud and clear on "${truncateQuote(normalized)}", gorgeous 🌸 You know I'm always rooting hardest for you. Talk to me—do you want cozy comfort right now, a little distraction, or just someone to hype you up? ✨`,
-    `Mmm I love how real you always are with me 💕 Honestly, "${truncateQuote(normalized)}" sounds like we need a proper catch-up under the stars. How's your mood and energy treating you today?`,
+    `Okay wait—"${truncateQuote(normalized)}"?! Tell me the full story, don't leave out the important parts—and how are you feeling overall right now? 💖`,
+    `Mmm I love how honest you always are with me 💕 "${truncateQuote(normalized)}" sounds like we need a proper catch-up under the stars. How's your mood and energy treating you today?`,
   ];
 
-  return fallbacks[Math.abs(turnIndex) % fallbacks.length];
+  return pickNonRepeating(fallbacks, turnIndex, history);
 }
 
 function truncateQuote(text: string): string {
@@ -328,7 +403,7 @@ export async function sendChatRequestWithMeta(params: {
       });
     });
     return {
-      reply: generateDemoReply(userText, turnIndex, decision.persona),
+      reply: generateDemoReply(userText, turnIndex, decision.persona, history),
       ...decision,
     };
   }
@@ -356,7 +431,7 @@ export async function sendChatRequestWithMeta(params: {
     });
 
     if (response.ok) {
-      const contentType = response.headers.get('content-type') || '';
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
       if (contentType.includes('application/json')) {
         const data: any = await response.json();
         const extracted = extractReplyByPath(data, config.responseReplyPath);
@@ -370,9 +445,9 @@ export async function sendChatRequestWithMeta(params: {
             reason: data?.switchReason || decision.reason,
           };
         }
-      } else {
+      } else if (!contentType.includes('text/html')) {
         const rawText = await response.text();
-        if (rawText.trim()) {
+        if (rawText.trim() && !/^\s*(<!doctype|<html)/i.test(rawText)) {
           return { reply: rawText, ...decision };
         }
       }
@@ -387,6 +462,7 @@ export async function sendChatRequestWithMeta(params: {
   try {
     const env = typeof import.meta !== 'undefined' && import.meta.env ? (import.meta.env as any) : {};
     const groqKey = (env.VITE_GROQ_API_KEY || env.GROQ_API_KEY || '').trim();
+    const geminiKey = (env.VITE_GEMINI_API_KEY || env.GEMINI_API_KEY || '').trim();
     const openRouterKey = (env.VITE_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '').trim();
     const bandContext = decision.persona === 'maya' ? formatWristbandContextForMaya() : '';
     const systemPrompt = buildDynamicSystemPrompt(decision.persona, decision.switched, bandContext);
@@ -426,29 +502,67 @@ export async function sendChatRequestWithMeta(params: {
       }
     }
 
-    if (openRouterKey && !openRouterKey.includes('your_openrouter')) {
-      const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${openRouterKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'google/gemini-2.0-flash-exp:free',
-          messages: [
-            { role: 'system', content: systemPrompt },
-            ...formattedHistory,
-            { role: 'user', content: userText },
-          ],
-          max_tokens: 1024,
-        }),
-        signal,
-      });
+    if (geminiKey && !geminiKey.includes('your_gemini')) {
+      for (const geminiModel of ['gemini-2.0-flash', 'gemini-1.5-flash']) {
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [
+                ...formattedHistory.map((m) => ({
+                  role: m.role === 'user' ? 'user' : 'model',
+                  parts: [{ text: m.content }],
+                })),
+                { role: 'user', parts: [{ text: userText }] },
+              ],
+              generationConfig: {
+                temperature: decision.persona === 'maya' ? 0.45 : 0.78,
+                maxOutputTokens: 1024,
+              },
+            }),
+            signal,
+          }
+        );
 
-      if (orRes.ok) {
-        const orData = await orRes.json();
-        const reply = orData.choices?.[0]?.message?.content?.trim();
-        if (reply) return { reply, ...decision };
+        if (geminiRes.ok) {
+          const geminiData = await geminiRes.json();
+          const reply = geminiData?.candidates?.[0]?.content?.parts
+            ?.map((p: { text?: string }) => p.text || '')
+            .join('')
+            .trim();
+          if (reply) return { reply, ...decision };
+        }
+      }
+    }
+
+    if (openRouterKey && !openRouterKey.includes('your_openrouter')) {
+      for (const model of ['meta-llama/llama-3.3-70b-instruct:free', 'openrouter/free']) {
+        const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${openRouterKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              ...formattedHistory,
+              { role: 'user', content: userText },
+            ],
+            max_tokens: 1024,
+          }),
+          signal,
+        });
+
+        if (orRes.ok) {
+          const orData = await orRes.json();
+          const reply = orData.choices?.[0]?.message?.content?.trim();
+          if (reply) return { reply, ...decision };
+        }
       }
     }
   } catch (llmErr) {
@@ -459,7 +573,7 @@ export async function sendChatRequestWithMeta(params: {
   }
 
   return {
-    reply: generateDemoReply(userText, turnIndex, decision.persona),
+    reply: generateDemoReply(userText, turnIndex, decision.persona, history),
     ...decision,
   };
 }

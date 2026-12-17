@@ -61,7 +61,6 @@ export function SakhiDashboard({ user, onSignOut, onOpenAuth, onOpenChatbot }: S
     { id: 'therapist' as TabId, text: 'Dr. Maya' },
     { id: 'fitness' as TabId, text: 'Fitness' },
     { id: 'planner' as TabId, text: 'Planner' },
-    { id: 'profile' as TabId, text: 'Profile' },
   ];
 
   const renderTabContent = () => {
@@ -191,15 +190,21 @@ export function SakhiDashboard({ user, onSignOut, onOpenAuth, onOpenChatbot }: S
             </div>
 
             {/* Tab Navigation - Center */}
-            <nav style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              flex: 1,
-              justifyContent: 'center',
-              flexWrap: 'nowrap',
-              overflow: 'auto'
-            }}>
+            <nav
+              className="sakhi-dashboard-nav"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                flex: 1,
+                justifyContent: 'center',
+                flexWrap: 'wrap',
+                overflow: 'visible',
+                background: 'transparent',
+                border: 'none',
+                boxShadow: 'none',
+              }}
+            >
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -207,24 +212,24 @@ export function SakhiDashboard({ user, onSignOut, onOpenAuth, onOpenChatbot }: S
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
                     style={{
-                      padding: '0.5rem 1rem',
-                      borderRadius: '0.5rem',
+                      padding: '0.42rem 0.82rem',
+                      borderRadius: '0.55rem',
                       border: isActive 
-                        ? `1.5px solid ${theme?.mid || 'rgba(255, 255, 255, 0.6)'}` 
-                        : '1px solid rgba(255, 255, 255, 0.4)',
+                        ? `1.5px solid ${theme?.mid || 'rgba(255, 255, 255, 0.65)'}` 
+                        : '1px solid rgba(255, 255, 255, 0.28)',
                       background: isActive 
-                        ? 'rgba(255, 255, 255, 0.4)' 
-                        : 'rgba(255, 255, 255, 0.2)',
-                      backdropFilter: 'blur(15px)',
-                      WebkitBackdropFilter: 'blur(15px)',
+                        ? 'rgba(255, 255, 255, 0.34)' 
+                        : 'rgba(255, 255, 255, 0.14)',
+                      backdropFilter: 'blur(14px)',
+                      WebkitBackdropFilter: 'blur(14px)',
                       color: '#ffffff',
-                      fontSize: '0.875rem',
+                      fontSize: '0.84rem',
                       fontWeight: '500',
                       cursor: 'pointer',
                       transition: 'all 0.2s ease',
                       whiteSpace: 'nowrap',
                       boxShadow: isActive
-                        ? `0 4px 14px rgba(${theme?.vars?.['--sakhi-shadow'] || '183, 110, 121'}, 0.4)`
+                        ? `0 4px 14px rgba(${theme?.vars?.['--sakhi-shadow'] || '183, 110, 121'}, 0.35)`
                         : 'none',
                       outline: 'none',
                       textShadow: 'none'

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Calendar, AlertTriangle, BookOpen, Scale, 
   Heart, Activity, CalendarDays, Palette, User, MessageCircle
@@ -19,6 +19,19 @@ import type { SakhiUser } from '../../utils/authLogic';
 
 type TabId = 'period' | 'sos' | 'wristband' | 'resources' | 'law' | 'welfare' | 'therapist' | 'fitness' | 'planner' | 'profile';
 
+const SAKHI_ACTIVE_TAB_KEY = 'sakhi_active_dashboard_tab';
+const VALID_TABS: TabId[] = ['period', 'sos', 'wristband', 'resources', 'law', 'welfare', 'therapist', 'fitness', 'planner', 'profile'];
+
+function resolveInitialTab(): TabId {
+  try {
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem(SAKHI_ACTIVE_TAB_KEY) as TabId | null;
+      if (saved && VALID_TABS.includes(saved)) return saved;
+    }
+  } catch {}
+  return 'period';
+}
+
 interface SakhiDashboardProps {
   user?: SakhiUser | null;
   onSignOut?: () => void;
@@ -27,8 +40,14 @@ interface SakhiDashboardProps {
 }
 
 export function SakhiDashboard({ user, onSignOut, onOpenAuth, onOpenChatbot }: SakhiDashboardProps) {
-  const [activeTab, setActiveTab] = useState<TabId>('period');
+  const [activeTab, setActiveTab] = useState<TabId>(() => resolveInitialTab());
   const { theme } = useTheme();
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SAKHI_ACTIVE_TAB_KEY, activeTab);
+    } catch {}
+  }, [activeTab]);
 
   console.log('🌸 SAKHI DASHBOARD - PURE GLASS TASKBAR! 🌸');
 

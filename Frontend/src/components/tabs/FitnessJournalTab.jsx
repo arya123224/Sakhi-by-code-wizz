@@ -206,84 +206,72 @@ export const FitnessJournalTab = ({ onOpenWristband }) => {
           </div>
         </div>
 
-        {restConfig.connected ? (
-          <>
-            <div className="rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3.5 space-y-1">
-              <div className="text-xs font-medium text-slate-500">Connected to:</div>
-              <div className="font-mono text-sm font-bold text-slate-900 break-all">
-                {restConfig.endpointUrl}
-              </div>
-              {restConfig.apiKey && (
-                <div className="text-xs font-mono text-slate-500 pt-1">
-                  API Key: {restConfig.apiKey.slice(0, 10)}••••••
-                </div>
-              )}
+        <form onSubmit={handleConnectRestApi} className="space-y-3">
+          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                {restConfig.connected ? 'Connected to (Edit or paste new REST API URL anytime):' : 'Wearable / Fitness REST API URL:'}
+              </label>
+              <input
+                type="url"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                placeholder="https://your-wearable-api.app/health/fitness"
+                className="w-full font-mono text-sm font-semibold text-slate-900 bg-white rounded-xl px-3.5 py-2.5 border border-slate-300 focus:border-pink-500 focus:outline-none"
+              />
             </div>
 
-            <button
-              type="button"
-              onClick={handleDisconnectReset}
-              className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-              <span>Disconnect / Reset</span>
-            </button>
-          </>
-        ) : (
-          <form onSubmit={handleConnectRestApi} className="space-y-3">
-            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Wearable / Fitness REST API URL:
-                </label>
-                <input
-                  type="url"
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
-                  placeholder="https://your-wearable-api.app/health/fitness"
-                  className="w-full font-mono text-sm text-slate-900 bg-white rounded-xl px-3.5 py-2.5 border border-slate-300 focus:border-pink-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  API Key / Bearer Token (Optional):
-                </label>
-                <input
-                  type="text"
-                  value={apiKeyInput}
-                  onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="Paste API key if required by your endpoint (e.g. sk_band_...)"
-                  className="w-full font-mono text-xs text-slate-800 bg-white rounded-xl px-3.5 py-2 border border-slate-300 focus:border-pink-500 focus:outline-none"
-                />
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                API Key / Bearer Token (Optional — add, paste, or clear anytime):
+              </label>
+              <input
+                type="text"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="Paste API key if required by your endpoint (e.g. sk_band_...)"
+                className="w-full font-mono text-xs text-slate-800 bg-white rounded-xl px-3.5 py-2 border border-slate-300 focus:border-pink-500 focus:outline-none"
+              />
             </div>
+          </div>
 
-            {connectError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2 text-xs font-semibold text-rose-700">
-                {connectError}
-              </div>
-            )}
+          {connectError && (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2 text-xs font-semibold text-rose-700">
+              {connectError}
+            </div>
+          )}
 
+          <div className="flex flex-col sm:flex-row gap-3">
             <button
               type="submit"
               disabled={connecting}
-              className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {connecting ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Connecting...</span>
+                  <span>Syncing...</span>
                 </>
               ) : (
                 <>
                   <Link2 className="w-4 h-4" />
-                  <span>Connect Wearable API</span>
+                  <span>{restConfig.connected ? 'Update & Sync Wearable API' : 'Connect Wearable API'}</span>
                 </>
               )}
             </button>
-          </form>
-        )}
+
+            {restConfig.connected && (
+              <button
+                type="button"
+                onClick={handleDisconnectReset}
+                className="sm:w-56 py-3.5 px-6 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+                <span>Disconnect / Reset</span>
+              </button>
+            )}
+          </div>
+        </form>
       </div>
 
       {/* 4 Vibrant Stats Cards Matching Screenshot */}

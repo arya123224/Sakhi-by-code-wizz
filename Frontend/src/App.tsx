@@ -13,13 +13,35 @@ import { Pause, Play, RotateCcw, MessageCircle, ArrowLeft } from 'lucide-react';
 
 type AppState = 'landing' | 'platinum-auth' | 'main' | 'onboarding' | 'sia-intro' | 'chatbot';
 
+const SAKHI_APP_STATE_KEY = 'sakhi_active_app_state';
+const VALID_APP_STATES: AppState[] = ['landing', 'platinum-auth', 'main', 'onboarding', 'sia-intro', 'chatbot'];
+
+function resolveInitialAppState(): AppState {
+  try {
+    if (typeof window !== 'undefined') {
+      const hashState = window.location.hash.replace(/^#\/?/, '').split('/')[0] as AppState;
+      if (VALID_APP_STATES.includes(hashState)) return hashState;
+
+      const saved = window.localStorage.getItem(SAKHI_APP_STATE_KEY) as AppState | null;
+      if (saved && VALID_APP_STATES.includes(saved)) return saved;
+    }
+  } catch {}
+  return 'landing';
+}
+
 export default function App() {
-  const [appState, setAppState] = useState<AppState>('landing');
+  const [appState, setAppState] = useState<AppState>(() => resolveInitialAppState());
   const [appHistory, setAppHistory] = useState<AppState[]>([]);
   const [fadeOut, setFadeOut] = useState(false);
-  const [user, setUser] = useState<SakhiUser | null>(null);
+  const [user, setUser] = useState<SakhiUser | null>(() => tryRestoreSession());
   const [motionPaused, setMotionPaused] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SAKHI_APP_STATE_KEY, appState);
+    } catch {}
+  }, [appState]);
 
   const navigateTo = (nextState: AppState, recordHistory = true) => {
     setAppState((prevState) => {
@@ -30,19 +52,23 @@ export default function App() {
     });
   };
 
-  // Restore session on browser refresh so users remain signed in
+  // Restore session on browser refresh while keeping the user on their current page
   useEffect(() => {
     const existing = tryRestoreSession();
     if (existing) {
       setUser(existing);
-      setAppState('main');
+      setAppState((prev) =>
+        prev === 'landing' || prev === 'platinum-auth' ? 'main' : prev
+      );
       return;
     }
 
     restoreCognitoSession().then((cognitoUser) => {
       if (cognitoUser) {
         setUser(cognitoUser);
-        setAppState('main');
+        setAppState((prev) =>
+          prev === 'landing' || prev === 'platinum-auth' ? 'main' : prev
+        );
       }
     });
   }, []);
@@ -72,6 +98,10 @@ export default function App() {
 
   const handleSignOut = () => {
     signOut();
+    try {
+      window.localStorage.removeItem(SAKHI_APP_STATE_KEY);
+      window.localStorage.removeItem('sakhi_active_dashboard_tab');
+    } catch {}
     setUser(null);
     setAppHistory([]);
     setAppState('landing');

@@ -9,12 +9,15 @@ import type {
   AppearanceConfig,
   BackendConfig,
   ChatMessage,
+  ChatPersona,
   FairyAnchorTarget,
   FairyMood,
+  PersonaModePreference,
   RectBox,
   SkyTheme,
 } from '../types/chat';
-import { formatTimeLabel, sendChatRequest } from '../utils/chatAdapter';
+import { formatTimeLabel, sendChatRequestWithMeta } from '../utils/chatAdapter';
+import { getActiveSession } from '../utils/authLogic';
 import { computeFairyAnchor, getFairyPixelSize } from '../utils/fairyFlight';
 import { resolveInitialTheme, THEME_STORAGE_KEY } from '../utils/theme';
 
@@ -80,6 +83,11 @@ export function ChatbotInterface() {
   const [fairyMood, setFairyMood] = useState<FairyMood>('idle');
   const [focusedMessageId, setFocusedMessageId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [personaPreference, setPersonaPreference] = useState<PersonaModePreference>('auto');
+  const [activePersona, setActivePersona] = useState<ChatPersona>(() => {
+    const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+    return lastAssistant?.persona === 'maya' ? 'maya' : 'sia';
+  });
 
   useEffect(() => {
     try {
@@ -290,15 +298,21 @@ export function ChatbotInterface() {
       turnCounterRef.current += 1;
 
       try {
-        const fullReply = await sendChatRequest({
+        const activeUser = getActiveSession();
+        const chatResult = await sendChatRequestWithMeta({
           config: backendConfig,
           userText,
           history: historyForRequest,
           turnIndex,
+          previousPersona: activePersona,
+          personaPreference,
+          userId: activeUser?.id || activeUser?.email,
           signal: controller.signal,
         });
 
         if (controller.signal.aborted) return;
+
+        setActivePersona(chatResult.persona);
 
         const assistantMsg: ChatMessage = {
           id: assistantId,
@@ -306,13 +320,14 @@ export function ChatbotInterface() {
           content: '',
           timestamp: formatTimeLabel(new Date()),
           status: 'streaming',
+          persona: chatResult.persona,
         };
 
         setMessages((prev) => [...prev, assistantMsg]);
         setFocusedMessageId(assistantId);
         setFairyMood('replying');
 
-        const tokens = fullReply.split(/(\s+)/);
+        const tokens = chatResult.reply.split(/(\s+)/);
         let cursor = 0;
 
         streamTimerRef.current = window.setInterval(() => {
@@ -358,7 +373,7 @@ export function ChatbotInterface() {
         setFairyMood('perched');
       }
     },
-    [backendConfig, clearStreamingTimer, updateFairyAnchor]
+    [activePersona, backendConfig, clearStreamingTimer, personaPreference, updateFairyAnchor]
   );
 
   const handleSend = useCallback(
@@ -420,6 +435,7 @@ export function ChatbotInterface() {
     setDraft('');
     setFocusedMessageId(null);
     setFairyMood('idle');
+    setActivePersona('sia');
   }, [clearStreamingTimer]);
 
   const handleFocusMessage = useCallback(
@@ -456,10 +472,31 @@ export function ChatbotInterface() {
         fairyMotionRef={fairyMotionRef}
       />
 
-      <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-3 sm:gap-8 border-b border-[#2A1F2D]/[0.08] bg-[#FFF8FA]/68 px-3.5 sm:px-6 backdrop-blur-md transition-colors duration-300 dark:border-white/[0.06] dark:bg-[#080912]/55">
-        <span className="font-display text-lg font-medium tracking-tight text-[#251A28] dark:text-[#FAFBFD] whitespace-nowrap shrink-0">
-          Sia
-        </span>
+      <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 sm:gap-6 border-b border-[#2A1F2D]/[0.08] bg-[#FFF8FA]/68 px-3.5 sm:px-6 backdrop-blur-md transition-colors duration-300 dark:border-white/[0.06] dark:bg-[#080912]/55">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-display text-lg font-medium tracking-tight text-[#251A28] dark:text-[#FAFBFD] whitespace-nowrap">
+            {activePersona === 'maya' ? 'Dr. Maya' : 'Sia'}
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              setPersonaPreference((prev) =>
+                prev === 'auto' ? 'maya' : prev === 'maya' ? 'sia' : 'auto'
+              )
+            }
+            title="Click to cycle: Auto Switch (by conversation) / Dr. Maya / Sia"
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+              activePersona === 'maya'
+                ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-700/50'
+                : 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-indigo-950/60 dark:text-amber-200 dark:border-indigo-700/50'
+            }`}
+          >
+            <span>{activePersona === 'maya' ? '🩺 Clinical' : '🌸 Companion'}</span>
+            <span className="opacity-70">
+              · {personaPreference === 'auto' ? 'Auto' : 'Pinned'}
+            </span>
+          </button>
+        </div>
 
         <div
           role="group"

@@ -1,8 +1,108 @@
-import type { BackendConfig, ChatMessage } from '../types/chat';
+import type { BackendConfig, ChatMessage, ChatPersona, PersonaModePreference } from '../types/chat';
+import { formatWristbandContextForMaya, loadWristbandHistory } from './wristbandAdapter';
 
 export interface ConfigValidationResult {
   valid: boolean;
   error?: string;
+}
+
+export interface PersonaDecision {
+  persona: ChatPersona;
+  switched: boolean;
+  reason: string;
+}
+
+export interface ChatResponseWithMeta {
+  reply: string;
+  persona: ChatPersona;
+  switched: boolean;
+  reason: string;
+}
+
+const CLINICAL_KEYWORDS =
+  /\b(fever|pyrexia|temp(erature)?|chills|headache|migraine|pain|cramp(s)?|ache|sore|nausea|vomit|puk(e|ing)|stomach|abdomen|belly|diarrhea|loose motion|acidity|gastric|cough|cold|throat|flu|congestion|dizzy|dizziness|vertigo|faint|weakness|fatigue|chest pain|breath|shortness of breath|bleed(ing)?|heavy flow|spotting|clot|missed period|late period|pcos|pcod|endometrio|uti|infection|rash|itching|pill|medicine|tablet|dosage|paracetamol|ibuprofen|diagnos|symptom(s)?|doctor|hospital|emergency|bpm|spo2|oxygen|blood pressure|hypertension|anemia|thyroid|insomnia|panic attack|bukhar|dard|chakkar|tabiyat|dawai|ghabrahat)\b/i;
+
+const CASUAL_OR_SIA_PATTERN =
+  /^(hi+|hii+|hey+|hello|helo|good morning|good evening|good afternoon|good night|thanks|thank you|thx|ok|okay|cool|nice|bye|gn|gm)\b|\b(story|joke|motivate|motivation|affirmation|hype me|chat with me|just talk|talk as sia|be sia|switch to sia|daily routine|planner|self care|self-care|feeling better|all good)\b/i;
+
+const EXPLICIT_MAYA_PATTERN =
+  /\b(dr\.?\s*maya|doctor maya|talk to (a )?doctor|medical advice|switch to maya|ask maya)\b/i;
+
+export function detectConversationPersona(
+  userText: string,
+  history: ChatMessage[] = [],
+  previousPersona?: ChatPersona,
+  preference: PersonaModePreference = 'auto',
+  bandRiskLevel: 'normal' | 'elevated' | 'critical' = 'normal'
+): PersonaDecision {
+  if (preference === 'maya') {
+    return {
+      persona: 'maya',
+      switched: Boolean(previousPersona && previousPersona !== 'maya'),
+      reason: 'Pinned to Dr. Maya clinical mode',
+    };
+  }
+  if (preference === 'sia') {
+    return {
+      persona: 'sia',
+      switched: Boolean(previousPersona && previousPersona !== 'sia'),
+      reason: 'Pinned to Sia companion mode',
+    };
+  }
+
+  const trimmed = (userText || '').trim();
+
+  if (EXPLICIT_MAYA_PATTERN.test(trimmed)) {
+    return {
+      persona: 'maya',
+      switched: previousPersona !== 'maya',
+      reason: 'User asked for Dr. Maya',
+    };
+  }
+
+  if (bandRiskLevel === 'critical' || bandRiskLevel === 'elevated') {
+    return {
+      persona: 'maya',
+      switched: previousPersona !== 'maya',
+      reason: `Elevated wristband telemetry (${bandRiskLevel})`,
+    };
+  }
+
+  if (CLINICAL_KEYWORDS.test(trimmed)) {
+    return {
+      persona: 'maya',
+      switched: previousPersona !== 'maya',
+      reason: 'Health symptoms or clinical topic detected',
+    };
+  }
+
+  if (CASUAL_OR_SIA_PATTERN.test(trimmed)) {
+    return {
+      persona: 'sia',
+      switched: previousPersona === 'maya',
+      reason: 'Casual / companion conversation detected',
+    };
+  }
+
+  const recentUserTurns = history
+    .filter((m) => m.role === 'user')
+    .slice(-2)
+    .map((m) => m.content)
+    .join(' ');
+
+  if (previousPersona === 'maya' && trimmed.split(/\s+/).length <= 12 && CLINICAL_KEYWORDS.test(recentUserTurns)) {
+    return {
+      persona: 'maya',
+      switched: false,
+      reason: 'Continuing clinical follow-up',
+    };
+  }
+
+  return {
+    persona: 'sia',
+    switched: previousPersona === 'maya',
+    reason: 'Companion & everyday wellness mode',
+  };
 }
 
 export function validateBackendConfig(config: BackendConfig): ConfigValidationResult {
@@ -83,7 +183,12 @@ export function extractReplyByPath(payload: unknown, path: string): string | nul
 export function buildBackendRequestBody(
   config: BackendConfig,
   userText: string,
-  history: ChatMessage[]
+  history: ChatMessage[],
+  extras?: {
+    personaPref?: PersonaModePreference;
+    previousPersona?: ChatPersona;
+    userId?: string;
+  }
 ): Record<string, unknown> {
   const field = config.requestMessageField.trim() || 'message';
   return {
@@ -92,14 +197,17 @@ export function buildBackendRequestBody(
       role: m.role,
       content: m.content,
     })),
+    ...(extras?.personaPref && extras.personaPref !== 'auto' ? { personaPref: extras.personaPref } : {}),
+    ...(extras?.previousPersona ? { previousPersona: extras.previousPersona } : {}),
+    ...(extras?.userId ? { userId: extras.userId } : {}),
   };
 }
 
-const DEMO_RESPONSES: Array<{ pattern: RegExp; reply: string }> = [
+const SIA_DEMO_RESPONSES: Array<{ pattern: RegExp; reply: string }> = [
   {
     pattern: /\b(hello|hi|hey|good evening|good morning|greetings)\b/i,
     reply:
-      "Hello darling! 🌸 I'm Sia, your personal health, wellness and sisterhood companion. I'm right here beside you to listen, answer cycle questions, or share self-care and mental peace tips. How are you feeling right now?",
+      "Hello darling! 🌸 I'm Sia, your personal health, wellness and sisterhood companion. I'm right here beside you to chat, support your daily cycle wellness, or step into Dr. Maya clinical care whenever you mention symptoms. How are you feeling right now?",
   },
   {
     pattern: /\b(period|cramp|bleed|flow|pads|tampon|pms|pain)\b/i,
@@ -109,12 +217,7 @@ const DEMO_RESPONSES: Array<{ pattern: RegExp; reply: string }> = [
   {
     pattern: /\b(anxious|anxiety|stress|scared|overwhelm|worry|nervous)\b/i,
     reply:
-      "Take a deep breath with me right now: inhale slowly for 4 counts, hold for 4, and gently release for 6 counts. ✨ You are in a safe space, and this heavy feeling will pass. Remember, you don't have to carry everything all at once. What's one small burden we can set down right now?",
-  },
-  {
-    pattern: /\b(sad|depressed|lonely|cry|heartbreak|unhappy|down)\b/i,
-    reply:
-      "Sending you the biggest virtual hug, bestie. It is completely okay to feel sad and to let those tears out. You don't have to put on a brave face in our sanctuary. Wrap yourself in a cozy blanket, drink something warm, and know that you are deeply worthy, valued, and never alone in this sisterhood.",
+      'Take one slow, steady breath with me right now: inhale gently for 4 counts... hold for 4... and exhale slowly for 6. ✨ You do not have to carry everything all at once. What is sitting heaviest on your heart right now?',
   },
   {
     pattern: /\b(food|diet|nutrition|eat|craving|water|hydrate)\b/i,
@@ -133,12 +236,39 @@ const DEMO_RESPONSES: Array<{ pattern: RegExp; reply: string }> = [
   },
 ];
 
+function generateClinicalMayaFallback(userText: string): string {
+  const q = userText.toLowerCase();
+  if (/\b(fever|temperature|bukhar|chills|shiver)\b/i.test(q)) {
+    return "🩺 Stepping in with clinical care (Dr. Maya): Fever is an active immune response. Prioritize hydration (water, ORS, or coconut water), rest in light breathable clothes with a tepid cool cloth on your forehead, and monitor your temperature every 4 hours.\n\n⚠️ Seek urgent care if temperature exceeds 103°F (39.4°C) or comes with shortness of breath or severe neck stiffness. How high is your temperature right now?";
+  }
+  if (/\b(headache|migraine|head pain|sar dard)\b/i.test(q)) {
+    return "🩺 Switching into Dr. Maya clinical care: Headaches often stem from dehydration, neck tension, eye strain, or pre-menstrual hormone drops. Drink 500ml of water with electrolytes, rest in a dim quiet room for 20 minutes, and place a cool compress on your temples.\n\nIs the pain throbbing on one side or pressing like a tight band?";
+  }
+  if (/\b(stomach|nausea|vomit|acidity|gastric|belly|pet dard|diarrhea)\b/i.test(q)) {
+    return "🩺 Clinical guidance (Dr. Maya): For stomach distress, take tiny sips of ORS or warm ginger tea every 15 minutes and stick to light foods like banana, plain rice, or toast once nausea settles.\n\n⚠️ Seek medical care right away if there is sharp lower-right abdominal pain, high fever, or persistent vomiting. Are you also experiencing nausea or fever?";
+  }
+  if (/\b(cramp|period|pms|bleed|spotting|pcos|pcod)\b/i.test(q)) {
+    return "🩺 Clinical care (Dr. Maya): Menstrual cramps are triggered by uterine prostaglandins. Apply a warm heating pad (40°C) on your lower abdomen for 20 minutes, drink warm water, and try gentle child's pose stretches.\n\n⚠️ Please see a gynecologist if bleeding soaks a pad hourly or pain radiates down both legs. What cycle day are you on?";
+  }
+  if (/\b(cough|cold|throat|flu|congestion)\b/i.test(q)) {
+    return "🩺 Clinical care (Dr. Maya): Warm saline gargles 3x/day, 10 minutes of steam inhalation, and warm water with honey can calm airway irritation quickly. Let me know if your cough is dry or producing phlegm, or if you have trouble breathing.";
+  }
+  if (/\b(dizzy|vertigo|faint|chakkar|weakness|low bp)\b/i.test(q)) {
+    return "🩺 Clinical safety check (Dr. Maya): Please sit or lie down right away with your legs slightly raised, and sip electrolyte water or fruit juice slowly. Did this start suddenly when standing up, and have you eaten today?";
+  }
+  return `🩺 Stepping in as Dr. Maya for your health concern ("${truncateQuote(userText)}"). To give you the right guidance: when did this start, how intense is it (1–10), and are there any other symptoms like fever or dizziness?`;
+}
+
 /**
  * Produces a thoughtful, deterministic preview reply when running in frontend Demo mode.
  */
-export function generateDemoReply(userText: string, turnIndex: number): string {
+export function generateDemoReply(userText: string, turnIndex: number, persona: ChatPersona = 'sia'): string {
   const normalized = userText.trim();
-  for (const entry of DEMO_RESPONSES) {
+  if (persona === 'maya') {
+    return generateClinicalMayaFallback(normalized);
+  }
+
+  for (const entry of SIA_DEMO_RESPONSES) {
     if (entry.pattern.test(normalized)) {
       return entry.reply;
     }
@@ -165,14 +295,52 @@ export function formatTimeLabel(date: Date): string {
   });
 }
 
-export async function sendChatRequest(params: {
+function buildDynamicSystemPrompt(persona: ChatPersona, switched: boolean, bandContext: string): string {
+  const switchNote = switched
+    ? persona === 'maya'
+      ? '\n\n[CONVERSATION PERSONA SWITCH]: The user just shifted into physical symptoms, clinical care, or vitals. Smoothly transition from Sia into Dr. Maya clinical doctor mode—warm, calm, practical, and medically accurate.'
+      : '\n\n[CONVERSATION PERSONA SWITCH]: The user shifted back to friendly, casual, or emotional wellness conversation. Warmly transition back into Sia—supportive, sisterly, uplifting, and relatable.'
+    : '';
+
+  if (persona === 'maya') {
+    return (
+      "You are Dr. Maya 🩺, a warm, attentive, medically trained female wellness doctor inside Sakhi's chat. Give focused, practical clinical triage, ask 1-2 clarifying questions, share safe home protocols and clear red flags, and naturally integrate any wristband vitals if provided. Be conversational and empathetic—not robotic." +
+      (bandContext ? `\n\n${bandContext}` : '') +
+      switchNote
+    );
+  }
+
+  return (
+    "You are Sia 🌸, Sakhi's warm, caring, witty sisterly AI companion AND everyday women's wellness friend. Support casual conversation, emotional check-ins, period comfort tips, hydration, sleep hygiene, and encouragement naturally. You also understand everyday health habits—and if medical symptoms arise, Dr. Maya steps in seamlessly." +
+    (bandContext ? `\n\n[User's Wristband Activity/Vitals Context]: ${bandContext}` : '') +
+    switchNote
+  );
+}
+
+export async function sendChatRequestWithMeta(params: {
   config: BackendConfig;
   userText: string;
   history: ChatMessage[];
   turnIndex: number;
+  previousPersona?: ChatPersona;
+  personaPreference?: PersonaModePreference;
+  userId?: string;
   signal?: AbortSignal;
-}): Promise<string> {
-  const { config, userText, history, turnIndex, signal } = params;
+}): Promise<ChatResponseWithMeta> {
+  const {
+    config,
+    userText,
+    history,
+    turnIndex,
+    previousPersona,
+    personaPreference = 'auto',
+    userId,
+    signal,
+  } = params;
+
+  const latestBand = loadWristbandHistory()[0];
+  const bandRisk = latestBand?.riskLevel || 'normal';
+  const decision = detectConversationPersona(userText, history, previousPersona, personaPreference, bandRisk);
 
   if (config.mode === 'demo') {
     await new Promise<void>((resolve, reject) => {
@@ -182,7 +350,10 @@ export async function sendChatRequest(params: {
         reject(new DOMException('Aborted', 'AbortError'));
       });
     });
-    return generateDemoReply(userText, turnIndex);
+    return {
+      reply: generateDemoReply(userText, turnIndex, decision.persona),
+      ...decision,
+    };
   }
 
   const headers: Record<string, string> = {
@@ -197,35 +368,52 @@ export async function sendChatRequest(params: {
     const response = await fetch(config.endpointUrl.trim(), {
       method: 'POST',
       headers,
-      body: JSON.stringify(buildBackendRequestBody(config, userText, history)),
+      body: JSON.stringify(
+        buildBackendRequestBody(config, userText, history, {
+          personaPref: personaPreference,
+          previousPersona,
+          userId,
+        })
+      ),
       signal,
     });
 
     if (response.ok) {
       const contentType = response.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
-        const data: unknown = await response.json();
+        const data: any = await response.json();
         const extracted = extractReplyByPath(data, config.responseReplyPath);
         if (extracted !== null && extracted.trim()) {
-          return extracted;
+          const backendPersona: ChatPersona =
+            data?.activePersona === 'maya' || data?.activePersona === 'sia' ? data.activePersona : decision.persona;
+          return {
+            reply: extracted,
+            persona: backendPersona,
+            switched: typeof data?.switched === 'boolean' ? data.switched : Boolean(previousPersona && previousPersona !== backendPersona),
+            reason: data?.switchReason || decision.reason,
+          };
         }
       } else {
         const rawText = await response.text();
-        if (rawText.trim()) return rawText;
+        if (rawText.trim()) {
+          return { reply: rawText, ...decision };
+        }
       }
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err;
     }
-    console.warn('[ChatAdapter] API call failed, attempting direct LLM fallback for Sia:', err);
+    console.warn('[ChatAdapter] API call failed, attempting direct LLM with dynamic persona:', err);
   }
 
-  // Direct LLM connection fallback for Sia with full conversation memory
+  // Direct LLM connection fallback with full conversation memory & dynamic Sia <-> Maya switching
   try {
     const env = typeof import.meta !== 'undefined' && import.meta.env ? (import.meta.env as any) : {};
     const groqKey = (env.VITE_GROQ_API_KEY || env.GROQ_API_KEY || '').trim();
     const openRouterKey = (env.VITE_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '').trim();
+    const bandContext = formatWristbandContextForMaya();
+    const systemPrompt = buildDynamicSystemPrompt(decision.persona, decision.switched, bandContext);
 
     const formattedHistory = history
       .filter((m) => m.content && m.status !== 'error')
@@ -245,11 +433,7 @@ export async function sendChatRequest(params: {
         body: JSON.stringify({
           model: 'llama-3.3-70b-versatile',
           messages: [
-            {
-              role: 'system',
-              content:
-                "You are Sia, a warm, caring, empathetic sisterly wellness companion for women. You help with menstrual cycle health, emotional wellbeing, fitness, self-care, and daily encouragement. Remember the conversation context and speak kindly, naturally, and supportively.",
-            },
+            { role: 'system', content: systemPrompt },
             ...formattedHistory,
             { role: 'user', content: userText },
           ],
@@ -262,7 +446,7 @@ export async function sendChatRequest(params: {
       if (groqRes.ok) {
         const groqData = await groqRes.json();
         const reply = groqData.choices?.[0]?.message?.content?.trim();
-        if (reply) return reply;
+        if (reply) return { reply, ...decision };
       }
     }
 
@@ -276,11 +460,7 @@ export async function sendChatRequest(params: {
         body: JSON.stringify({
           model: 'google/gemini-2.0-flash-exp:free',
           messages: [
-            {
-              role: 'system',
-              content:
-                "You are Sia, an empathetic sisterly companion for women. Guide user warmly and remember conversation context.",
-            },
+            { role: 'system', content: systemPrompt },
             ...formattedHistory,
             { role: 'user', content: userText },
           ],
@@ -292,7 +472,7 @@ export async function sendChatRequest(params: {
       if (orRes.ok) {
         const orData = await orRes.json();
         const reply = orData.choices?.[0]?.message?.content?.trim();
-        if (reply) return reply;
+        if (reply) return { reply, ...decision };
       }
     }
   } catch (llmErr) {
@@ -302,6 +482,19 @@ export async function sendChatRequest(params: {
     console.warn('[ChatAdapter] Direct LLM inference fallback failed:', llmErr);
   }
 
-  // Graceful fallback to Sia companion response
-  return generateDemoReply(userText, turnIndex);
+  return {
+    reply: generateDemoReply(userText, turnIndex, decision.persona),
+    ...decision,
+  };
+}
+
+export async function sendChatRequest(params: {
+  config: BackendConfig;
+  userText: string;
+  history: ChatMessage[];
+  turnIndex: number;
+  signal?: AbortSignal;
+}): Promise<string> {
+  const result = await sendChatRequestWithMeta(params);
+  return result.reply;
 }

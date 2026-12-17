@@ -74,7 +74,13 @@ export function MessageItem({
           isUser ? 'justify-end' : 'justify-start'
         }`}
       >
-        <span>{isUser ? 'You' : 'Luma'}</span>
+        <span>
+          {isUser
+            ? 'You'
+            : message.persona === 'maya'
+              ? '🩺 Dr. Maya'
+              : '🌸 Sia'}
+        </span>
         <span aria-hidden="true">·</span>
         <time className="font-mono text-[11px] tabular-nums text-[#66546B] dark:text-[#949BB8]">
           {message.timestamp}

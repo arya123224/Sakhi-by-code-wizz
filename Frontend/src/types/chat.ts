@@ -1,11 +1,15 @@
 export type MessageRole = 'user' | 'assistant';
 
+export type ChatPersona = 'sia' | 'maya';
+export type PersonaModePreference = 'auto' | ChatPersona;
+
 export interface ChatMessage {
   id: string;
   role: MessageRole;
   content: string;
   timestamp: string;
   status?: 'streaming' | 'complete' | 'error';
+  persona?: ChatPersona;
 }
 
 export type FairyMood = 'idle' | 'listening' | 'thinking' | 'replying' | 'perched';

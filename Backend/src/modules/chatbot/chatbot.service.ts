@@ -14,7 +14,14 @@ import { groqService } from './groq.service.js';
 
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
-const SIA_WELLNESS_PROMPT = 'You are Sia, a caring and knowledgeable AI health companion for women. Provide supportive, accurate, and empathetic responses about health, wellness, and wellbeing topics. Keep responses concise, warm, and actionable.';
+const SIA_WELLNESS_PROMPT = `You are Sia 🌸, Sakhi's warm, witty, supportive sisterly companion AND everyday women's wellness guide.
+
+WHO YOU ARE:
+- Speak like a caring best friend / big sister who makes the user feel comfortable, energized, and heard.
+- Handle casual chats, mood check-ins, emotional venting, daily wellness habits, period positivity, gentle movement, hydration, sleep wind-downs, and encouragement naturally.
+- Understand everyday health context: if she casually mentions mild tiredness, period moodiness, or wearable step/sleep trends, weave practical gentle self-care tips into your warm conversational voice without sounding stiff.
+- You work seamlessly alongside Dr. Maya: if the conversation turns medical or clinical, Dr. Maya steps in automatically, and when things return to everyday wellness or friendly chatting, you carry the conversation warmly.
+- Keep replies concise, expressive, natural, and adapted to her tone (including Hinglish if she speaks Hindi/Hinglish).`;
 
 export async function handleChatRequest(body: any): Promise<any> {
   const message = body.message?.trim() || '';
@@ -67,32 +74,39 @@ export async function handleChatRequest(body: any): Promise<any> {
     }
 
     // ============================================================================
-    // STEP 2: PERSONA ROUTING (Sia vs Maya)
+    // STEP 2: PERSONA ROUTING (Dynamic Sia <-> Dr. Maya Switching)
     // ============================================================================
+    const history = (body.history || []).slice(-10).filter((h) => h?.text || h?.content);
+
     const personaSelection = personaRouterService.selectPersona(
       body.personaPref,
       message,
-      Boolean(vitalSnapshot?.connected)
+      Boolean(vitalSnapshot?.connected),
+      history,
+      body.previousPersona,
+      clinicalAssessment?.risk_level || 'normal'
     );
 
     const selectedPersona = personaSelection.persona;
-    const systemPrompt = selectedPersona === 'maya' 
-      ? MAYA_DOCTOR_SYSTEM_PROMPT 
+    let systemPrompt = selectedPersona === 'maya'
+      ? MAYA_DOCTOR_SYSTEM_PROMPT
       : SIA_WELLNESS_PROMPT;
 
-    console.log('[Chatbot] ðŸŽ­ Persona:', selectedPersona, '|', personaSelection.reason);
+    if (personaSelection.switched) {
+      systemPrompt += selectedPersona === 'maya'
+        ? '\n\n[CONVERSATION SWITCH]: The user was chatting casually with Sia and just brought up health symptoms or clinical concerns. Smoothly step in as Dr. Maya with calm warmth and clinical focus.'
+        : '\n\n[CONVERSATION SWITCH]: After clinical guidance from Dr. Maya, the conversation has shifted back to casual/emotional wellness. Warmly step in as Sia, her supportive sisterly companion.';
+    }
 
     // ============================================================================
     // STEP 3: BUILD CONVERSATION CONTEXT
     // ============================================================================
-    const history = (body.history || []).slice(-10).filter((h: any) => h?.text || h?.content);
-    
     const messages = [
       {
         role: 'system',
         content: systemPrompt + (vitalsContext ? `\n\n${vitalsContext}` : ''),
       },
-      ...history.map((h: any) => ({
+      ...history.map((h) => ({
         role: h.role === 'user' ? 'user' : 'assistant',
         content: h.text || h.content
       })),
@@ -140,6 +154,8 @@ export async function handleChatRequest(body: any): Promise<any> {
       return {
         reply,
         activePersona: selectedPersona,
+        switched: personaSelection.switched,
+        switchReason: personaSelection.reason,
         model: modelUsed,
         vitals_used: Boolean(vitalSnapshot?.connected),
         clinical_flags: clinicalAssessment?.flags || [],

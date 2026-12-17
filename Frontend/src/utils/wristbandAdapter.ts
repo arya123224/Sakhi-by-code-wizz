@@ -85,6 +85,148 @@ export const WRISTBAND_SLOT_STORAGE_KEY = 'sakhi_wristband_slot';
 export const WRISTBAND_HISTORY_STORAGE_KEY = 'sakhi_wristband_telemetry';
 export const WRISTBAND_SOS_STORAGE_KEY = 'sakhi_wristband_sos_alert';
 export const WRISTBAND_CUSTOM_APIS_KEY = 'sakhi_wristband_custom_apis';
+export const REST_WEARABLE_CONFIG_KEY = 'sakhi_rest_wearable_config';
+
+export interface RestWearableConfig {
+  endpointUrl: string;
+  apiKey?: string;
+  connected: boolean;
+  lastSyncedAt?: string | null;
+  spo2?: number | null;
+  steps?: number | null;
+  calories?: number | null;
+  streak?: number | null;
+  heartRate?: number | null;
+}
+
+export function loadRestWearableConfig(): RestWearableConfig {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(REST_WEARABLE_CONFIG_KEY);
+      if (raw) {
+        return JSON.parse(raw) as RestWearableConfig;
+      }
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  return {
+    endpointUrl: '',
+    apiKey: '',
+    connected: false,
+    lastSyncedAt: null,
+    spo2: null,
+    steps: null,
+    calories: null,
+    streak: null,
+    heartRate: null,
+  };
+}
+
+export function saveRestWearableConfig(config: RestWearableConfig): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(REST_WEARABLE_CONFIG_KEY, JSON.stringify(config));
+      window.dispatchEvent(new CustomEvent('sakhi-wristband-update'));
+    }
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+export function parseWearableFitnessPayload(payload: any): {
+  spo2: number | null;
+  steps: number | null;
+  calories: number | null;
+  streak: number | null;
+  heartRate: number | null;
+  skinTemp: number | null;
+  sleepMinutes: number | null;
+} {
+  const candidates = [
+    payload,
+    payload?.data,
+    payload?.fitness,
+    payload?.metrics,
+    payload?.latest,
+    payload?.reading,
+    payload?.summary,
+    Array.isArray(payload?.history) ? payload.history[0] : null,
+  ].filter((obj) => obj && typeof obj === 'object');
+
+  const pickNumber = (...keys: string[]): number | null => {
+    for (const source of candidates) {
+      for (const k of keys) {
+        const val = source[k];
+        if (typeof val === 'number' && Number.isFinite(val)) return val;
+        if (typeof val === 'string' && val.trim() !== '' && !Number.isNaN(Number(val))) {
+          return Number(val);
+        }
+      }
+    }
+    return null;
+  };
+
+  return {
+    spo2: pickNumber('spo2', 'spo2Level', 'spO2', 'oxygen', 'bloodOxygen'),
+    steps: pickNumber('steps', 'totalSteps', 'stepsCount', 'stepCount', 'total_steps'),
+    calories: pickNumber('calories', 'caloriesBurned', 'kcal', 'activeCalories', 'calories_burned'),
+    streak: pickNumber('streak', 'dayStreak', 'day_streak'),
+    heartRate: pickNumber('heartRate', 'heart_rate', 'bpm', 'pulse', 'restingHeartRate'),
+    skinTemp: pickNumber('skinTemp', 'skin_temp', 'temperature', 'temp'),
+    sleepMinutes: pickNumber('sleepMinutes', 'sleep_minutes', 'sleep'),
+  };
+}
+
+export async function fetchRestWearableFitness(endpointUrl: string, apiKey?: string) {
+  const trimmedUrl = endpointUrl.trim();
+  if (!trimmedUrl) {
+    throw new Error('Enter a valid REST API URL to connect.');
+  }
+
+  const headers: Record<string, string> = {};
+  if (apiKey && apiKey.trim()) {
+    const token = apiKey.trim();
+    headers['X-Sakhi-Band-Key'] = token;
+    headers.Authorization = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
+  }
+
+  const response = await fetch(trimmedUrl, {
+    method: 'GET',
+    ...(Object.keys(headers).length > 0 ? { headers } : {}),
+  });
+
+  if (!response.ok) {
+    throw new Error(`API returned HTTP ${response.status}`);
+  }
+
+  const data = await response.json();
+  const parsed = parseWearableFitnessPayload(data);
+  const nowIso = new Date().toISOString();
+
+  // Also sync any valid vitals into the shared Sakhi wristband telemetry history for Dr. Maya
+  if (parsed.heartRate !== null || parsed.spo2 !== null || parsed.steps !== null || parsed.skinTemp !== null) {
+    const currentSlot = loadSavedWristbandSlot();
+    const historyPoint: WristbandTelemetryPoint = {
+      id: `rest_${Date.now()}`,
+      slotId: currentSlot?.id || 'rest-api-slot',
+      heartRate: parsed.heartRate,
+      spo2: parsed.spo2,
+      skinTemp: parsed.skinTemp,
+      steps: parsed.steps,
+      sleepMinutes: parsed.sleepMinutes,
+      riskLevel: 'normal',
+      alerts: [],
+      recordedAt: nowIso,
+    };
+    saveWristbandHistory([historyPoint, ...loadWristbandHistory()]);
+  }
+
+  return {
+    ...parsed,
+    syncedAt: nowIso,
+  };
+}
 
 function readEnvApiUrl(): string {
   try {

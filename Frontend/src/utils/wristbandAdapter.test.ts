@@ -6,6 +6,7 @@ import {
   buildWristbandEndpoints,
   evaluateBandTelemetry,
   generateLocalBandKey,
+  parseWearableFitnessPayload,
   resolveWristbandApiBase,
 } from './wristbandAdapter.ts';
 
@@ -77,4 +78,27 @@ test('hardware code snippets embed exact endpoint URL and band API key', () => {
   assert.ok(esp32.includes(key));
   assert.ok(curl.includes(endpoints.sos));
   assert.ok(curl.includes('X-Sakhi-Band-Key: sk_band_testtoken123'));
+});
+
+test('parseWearableFitnessPayload extracts nested and flat fitness REST API fields', () => {
+  const flat = parseWearableFitnessPayload({
+    spo2: 98,
+    totalStepsCount: 2329,
+    totalSteps: 2329,
+    caloriesBurned: 93,
+    dayStreak: 1,
+    heartRate: 76,
+  });
+  assert.equal(flat.spo2, 98);
+  assert.equal(flat.steps, 2329);
+  assert.equal(flat.calories, 93);
+  assert.equal(flat.streak, 1);
+  assert.equal(flat.heartRate, 76);
+
+  const nested = parseWearableFitnessPayload({
+    data: { fitness: { stepCount: '5120', calories: '210', spo2Level: 97 } },
+  });
+  assert.equal(nested.steps, 5120);
+  assert.equal(nested.calories, 210);
+  assert.equal(nested.spo2, 97);
 });

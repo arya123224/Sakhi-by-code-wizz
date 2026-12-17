@@ -69,10 +69,6 @@ The frontend combines a tactile glassmorphic design system with real-time **3D W
 
 ```
 sakhi-codewizz/
-├── docs/                       # Project documentation & integration guides
-│   ├── GROQ_INTEGRATION.md     # Groq LLM setup for Dr. Maya
-│   └── PUSH_INSTRUCTIONS.md    # Deployment & push guide
-│
 ├── scripts/                    # Application automation & launch scripts
 │   ├── START_SAKHI_COMPLETE.bat# Dual-server launcher (Backend + Frontend)
 │   └── STOP_SAKHI.bat          # Clean server shutdown script
@@ -80,7 +76,6 @@ sakhi-codewizz/
 ├── Backend/                    # Node.js + Express + Prisma API
 │   ├── prisma/                 # Database schema & migrations (SQLite / PostgreSQL)
 │   ├── scripts/                # Backend utilities (sync-schemes.mjs, START_BACKEND.bat)
-│   ├── tests/                  # Integration tests & test HTML pages
 │   ├── src/
 │   │   ├── config/             # Zod environment variable parsing
 │   │   ├── lib/                # Crypto (AES-256-GCM), errors, dates, Prisma client

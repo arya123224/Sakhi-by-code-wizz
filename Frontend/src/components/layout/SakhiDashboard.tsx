@@ -62,7 +62,7 @@ export function SakhiDashboard({ user, onSignOut, onOpenAuth, onOpenChatbot }: S
       case 'therapist':
         return <TherapistTab />;
       case 'fitness':
-        return <FitnessJournalTab />;
+        return <FitnessJournalTab onOpenWristband={() => setActiveTab('wristband')} />;
       case 'planner':
         return <DayPlannerTab />;
       case 'profile':

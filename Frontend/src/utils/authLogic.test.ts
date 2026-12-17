@@ -7,6 +7,7 @@ import {
   evaluatePasswordStrength,
   getActiveSession,
   getRememberedIdentifier,
+  isCognitoFallbackError,
   registerMember,
   saveReflection,
   loadReflections,
@@ -178,4 +179,13 @@ test('validateVerificationCode, validateForgotPassword, and validateResetPasswor
     confirmNewPassword: 'SecurePassword123!',
   });
   assert.deepEqual(validReset, {});
+});
+
+test('isCognitoFallbackError flags Unknown error and UserPool misconfigurations while keeping credential errors', () => {
+  assert.equal(isCognitoFallbackError('Unknown error'), true);
+  assert.equal(isCognitoFallbackError('Cognito service unavailable (Unknown error)'), true);
+  assert.equal(isCognitoFallbackError('Auth UserPool not configured.'), true);
+  assert.equal(isCognitoFallbackError('Failed to fetch'), true);
+  assert.equal(isCognitoFallbackError('An account with this email already exists. Please sign in.'), false);
+  assert.equal(isCognitoFallbackError('Incorrect email or password. Please try again.'), false);
 });

@@ -96,21 +96,28 @@ export async function cognitoSignUp(
     };
   } catch (error: any) {
     console.error('[Cognito] Sign up error:', error);
-    console.error('[Cognito] Error name:', error.name);
-    console.error('[Cognito] Error message:', error.message);
-    console.error('[Cognito] Full error:', JSON.stringify(error, null, 2));
+    console.error('[Cognito] Error name:', error?.name, 'message:', error?.message, 'underlying:', error?.underlyingError);
 
     let errorMessage = 'Unable to create account. Please try again.';
+    const rawMessage = String(error?.message || '').trim();
+    const underlyingMsg = String(error?.underlyingError?.message || '').trim();
 
-    if (error.name === 'UsernameExistsException') {
+    if (error?.name === 'UsernameExistsException') {
       errorMessage = 'An account with this email already exists. Please sign in.';
-    } else if (error.name === 'InvalidPasswordException') {
+    } else if (error?.name === 'InvalidPasswordException') {
       errorMessage =
         'Password must be at least 8 characters with uppercase, lowercase, and numbers.';
-    } else if (error.name === 'InvalidParameterException') {
-      errorMessage = 'Invalid email or phone number format.';
-    } else if (error.message) {
-      errorMessage = error.message;
+    } else if (error?.name === 'InvalidParameterException') {
+      errorMessage = rawMessage || 'Invalid email or account configuration.';
+    } else if (
+      error?.name === 'ResourceNotFoundException' ||
+      rawMessage.toLowerCase() === 'unknown error' ||
+      rawMessage.toLowerCase().includes('network') ||
+      rawMessage.toLowerCase().includes('failed to fetch')
+    ) {
+      errorMessage = `Cognito service unavailable (${underlyingMsg || rawMessage || 'Unknown error'})`;
+    } else if (rawMessage) {
+      errorMessage = rawMessage;
     }
 
     return { success: false, error: errorMessage };

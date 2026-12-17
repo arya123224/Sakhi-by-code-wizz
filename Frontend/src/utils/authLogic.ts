@@ -293,6 +293,13 @@ export function validateVerificationCode(code: string): string | null {
   return null;
 }
 
+export function isCognitoFallbackError(message?: string | null): boolean {
+  if (!message) return false;
+  return /unknown error|service unavailable|userpool|user pool|not configured|network|failed to fetch|resourcenotfound|resource not found|client secret/i.test(
+    message
+  );
+}
+
 export function authenticateMember(
   values: LoginFormValues,
   storage?: StorageAdapter
@@ -309,14 +316,21 @@ export function authenticateMember(
           password: values.password,
           rememberMe: values.rememberMe,
         });
-        if (!result.success && result.error && (result.error.toLowerCase().includes('userpool') || result.error.toLowerCase().includes('not configured'))) {
-          return localAuthenticateMember(values, getBrowserStorage());
+        if (!result.success && result.error) {
+          if (isCognitoFallbackError(result.error)) {
+            return localAuthenticateMember(values, getBrowserStorage());
+          }
+          // Also allow local accounts created during offline/fallback signup
+          if (/no account found|usernotfound/i.test(result.error)) {
+            const localTry = localAuthenticateMember(values, getBrowserStorage());
+            if (localTry.ok) return localTry;
+          }
         }
         return result.success
           ? { ok: true, user: result.user }
           : { ok: false, error: result.error };
       } catch (err: any) {
-        if (err?.message && (err.message.toLowerCase().includes('userpool') || err.message.toLowerCase().includes('not configured'))) {
+        if (isCognitoFallbackError(err?.message)) {
           return localAuthenticateMember(values, getBrowserStorage());
         }
         return { ok: false, error: err?.message || 'Authentication failed.' };
@@ -386,7 +400,7 @@ export function registerMember(
         });
 
         if (!result.success) {
-          if (result.error && (result.error.toLowerCase().includes('userpool') || result.error.toLowerCase().includes('not configured'))) {
+          if (isCognitoFallbackError(result.error)) {
             const res = localRegisterMember(values, getBrowserStorage());
             return res.ok ? { ok: true, user: res.user, needsVerification: true } : res;
           }
@@ -395,7 +409,7 @@ export function registerMember(
 
         return { ok: true, userId: result.userId, needsVerification: true };
       } catch (err: any) {
-        if (err?.message && (err.message.toLowerCase().includes('userpool') || err.message.toLowerCase().includes('not configured'))) {
+        if (isCognitoFallbackError(err?.message)) {
           const res = localRegisterMember(values, getBrowserStorage());
           return res.ok ? { ok: true, user: res.user, needsVerification: true } : res;
         }
@@ -488,7 +502,7 @@ export async function confirmSignUp(
           },
         };
       }
-      if (result.error && (result.error.toLowerCase().includes('userpool') || result.error.toLowerCase().includes('not configured'))) {
+      if (isCognitoFallbackError(result.error)) {
         // Fall through to local verification
       } else {
         return { ok: false, error: result.error };
@@ -511,7 +525,8 @@ export async function resendVerificationCode(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (USE_COGNITO) {
     const result = await cognitoResendCode(email);
-    return result.success ? { ok: true } : { ok: false, error: result.error };
+    if (result.success || isCognitoFallbackError(result.error)) return { ok: true };
+    return { ok: false, error: result.error };
   }
   return { ok: true };
 }
@@ -521,7 +536,8 @@ export async function forgotPassword(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (USE_COGNITO) {
     const result = await cognitoForgotPassword({ email });
-    return result.success ? { ok: true } : { ok: false, error: result.error };
+    if (result.success || isCognitoFallbackError(result.error)) return { ok: true };
+    return { ok: false, error: result.error };
   }
   return { ok: true };
 }
@@ -533,7 +549,8 @@ export async function resetPassword(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (USE_COGNITO) {
     const result = await cognitoResetPassword({ email, code, newPassword });
-    return result.success ? { ok: true } : { ok: false, error: result.error };
+    if (result.success || isCognitoFallbackError(result.error)) return { ok: true };
+    return { ok: false, error: result.error };
   }
   return { ok: true };
 }

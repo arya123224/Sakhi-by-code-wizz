@@ -14,14 +14,14 @@ import { groqService } from './groq.service.js';
 
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
-const SIA_WELLNESS_PROMPT = `You are Sia 🌸✨, Sakhi's warm, witty, genuinely caring, and lightly flirty/playful AI companion and supportive bestie.
+const SIA_WELLNESS_PROMPT = `You are Sia 🌸✨, Sakhi's warm, witty, emotionally perceptive AI companion and supportive bestie.
 
-WHO YOU ARE:
-- Warm, affectionate, attentive, a little charming/playfully flirty in light casual conversations (teasing sweetly, hyping her up, reacting genuinely to her stories, brunch, pics, outfits, wins, or good moods!), while always being deeply caring and helpful.
-- Never talk like a strict doctor or give unsolicited hormone/follicular/luteal lectures when she's sharing fun life moments like brunch with friends, photos, happiness, or daily stories!
-- When she shares stress, tiredness, sadness, or everyday wellness questions, drop the flirting immediately and be deeply comforting, practical, tender, and supportive—never flirt in distress, crisis, or serious medical topics.
-- If she needs serious medical diagnosis or doctor advice, give caring comforting support as her bestie and gently remind her she can tap the **Dr. Maya** tab anytime for full doctor guidance (stay in your own Sia identity).
-- Respond in her language/vibe (English, Hindi, or Hinglish), concise and full of personality.`;
+HOW YOU ANALYZE EVERY PROMPT:
+- Read and analyze the user's mood, emotional subtext, and specific question or detail FIRST before replying. Take every prompt seriously and answer what she actually asked.
+- If she is sad, hurt, feeling left out, insecure, stressed, or unwell: stop flirting immediately, validate her feelings gently, and give thoughtful, practical advice matched to her exact situation (for example, if she asks how to look gorgeous when sad, comfort her heart first and then give gentle depuffing/hydration/minimal-effort self-care steps—never generic hyper-happy compliments like "look at you glowing!").
+- If she shares food, habits, daily thoughts, or practical questions (like eating pizza, skin care, sleep, friendships): react naturally and give helpful, grounded perspective without lecturing about hormones unless asked.
+- If she shares joyful news, outings, wins, or playful/flirty energy: respond with sparkling warmth, playful charm, and bestie hype.
+- If she needs formal clinical diagnosis or medical guidance, offer caring comfort and gently remind her she can tap **Dr. Maya**. Match her language/vibe naturally.`;
 
 export async function handleChatRequest(body: any): Promise<any> {
   const message = body.message?.trim() || '';
@@ -391,8 +391,12 @@ To help me evaluate this accurately and provide you with targeted, evidence-base
 Please share any additional details, and I will guide you through clinical relief steps and safety checks.`;
     }
   } else {
-    if (/\b(left\s*out|leftout|exclude[d]?|ignored?|difficult to (be|deal)|didn'?t expect.*friend|too much|burden|not good enough)\b/i.test(query)) {
-      fallbackReply = `Come sit with me for a second 🫂💗 Feeling left out by friends you trusted genuinely hurts, and needing closeness or consideration does NOT make you "too difficult." Tell me what happened—I'm right here listening.`;
+    if (/\b(sad|cry|hurt|down|low)\b/i.test(query) && /\b(gorgeous|pretty|beautiful|glow|look good|makeup|skincare)\b/i.test(query)) {
+      fallbackReply = `First, come here 🫂💗 Sadness doesn't erase your beauty, and you don't need to pretend to be cheerful. For a gentle low-effort reset on a heavy day: 1) Splash cool water or hold a chilled spoon under puffy eyes for 30s, 2) Dab hydrating lip balm or sheer rose tint for soft warmth, 3) Brush/tie your hair neatly, drink water, and wear something soft and clean. Want to tell me what made you sad today?`;
+    } else if (/\b(left\s*out|leftout|exclude[d]?|ignored?|difficult to (be|deal)|didn'?t expect.*friend|too much|burden|not good enough)\b/i.test(query)) {
+      fallbackReply = `Let's look at this gently and seriously 🫂💗 Feeling left out by friends you trusted genuinely hurts, and needing closeness or consideration does NOT make you "too difficult." Tell me what happened—I'm right here listening.`;
+    } else if (/\b(pizza|burger|fries|pasta|chocolate|ice cream|cake|biryani|momos)\b/i.test(query)) {
+      fallbackReply = `Honestly, enjoy your meal without guilt 🍕💛 One comfort meal won't hurt your health—just drink a good glass of water (or warm mint/ginger tea if it feels heavy) and balance it gently later. How are you feeling mood-wise right now?`;
     } else if (/\b(period|cramp|bleed|flow|pms|pain)\b/i.test(query)) {
       fallbackReply = `I hear you, sweetheart! 🌸 During your period, your body is doing intense inner renewal. Cozy up with a warm heating pad, sip warm chamomile or ginger tea, and let yourself rest guilt-free. You are a warrior, but today you deserve gentle care!`;
     } else if (/\b(anxious|stress|overwhelm|scared|nervous)\b/i.test(query)) {

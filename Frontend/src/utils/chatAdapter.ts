@@ -173,91 +173,230 @@ export function buildBackendRequestBody(
 }
 
 const DISTRESS_OR_NEGATION_PATTERN =
-  /\b(left\s*out|leftout|exclude[d]?|ignored?|alone|lonely|difficult|too much|burden|not good enough|didn'?t expect|didn'?t want|disappoint|betray|hurt|heartbreak|sad|cry|crying|tears|anxious|anxiety|stress|stressed|scared|overwhelm|worry|worried|nervous|upset|unwanted|misunderstood|not happy|not fun|hate|tired of|exhausted|burnout|depress|breakup|fight|argued)\b/i;
+  /\b(left\s*out|leftout|exclude[d]?|ignored?|alone|lonely|difficult|too much|burden|not good enough|didn'?t expect|didn'?t want|disappoint|betray|hurt|heartbreak|sad|cry|crying|tears|anxious|anxiety|stress|stressed|scared|overwhelm|worry|worried|nervous|upset|unwanted|misunderstood|not happy|not fun|hate|tired of|exhausted|burnout|depress|breakup|fight|argued|low|down|insecure|ugly)\b/i;
 
-const SIA_DEMO_GROUPS: Array<{
-  pattern: RegExp;
-  blockOnDistress?: boolean;
-  replies: string[];
-}> = [
-  {
-    pattern: /\b(left\s*out|leftout|exclude[d]?|ignored?|difficult to (be|deal)|too much|burden|not good enough|didn'?t expect.*friend|expect.*from.*friend|fake friend|nobody cares|don'?t fit in)\b/i,
-    replies: [
-      "Hey, come sit with me for a second 🫂💗 Feeling left out by people you trusted—especially friends you expected more from—genuinely stings. And let me say this clearly: needing care, honesty, or belonging does NOT make you 'too difficult' to be around. Do you want to tell me what happened with them?",
-      "Ouch... I hate that they made you feel that way 💙 You're not too difficult, and you're definitely not asking for too much just wanting friends who actually include you and show up. Take a breath—I'm right here listening if you want to vent every detail.",
-      "I hear how heavy that hurts right now 🫂✨ When people close to you leave you feeling sidelined, it's natural to start questioning yourself—but someone else's carelessness isn't proof that you're hard to love. What did they do that caught you off guard?",
+type SiaMood =
+  | 'sad_hurt'
+  | 'anxious_stressed'
+  | 'tired_drained'
+  | 'unwell_physical'
+  | 'happy_playful'
+  | 'reflective_practical';
+
+function analyzeSiaMood(text: string): SiaMood {
+  const q = text.toLowerCase();
+  if (/\b(sad|cry|crying|tears|left\s*out|leftout|exclude[d]?|ignored?|lonely|alone|hurt|heartbreak|disappoint|upset|unwanted|misunderstood|depress|breakup|difficult to (be|deal)|too much|burden|not good enough|insecure|ugly)\b/i.test(q)) {
+    return 'sad_hurt';
+  }
+  if (/\b(anxious|anxiety|stress|stressed|scared|overwhelm|worry|worried|nervous|panic|afraid)\b/i.test(q)) {
+    return 'anxious_stressed';
+  }
+  if (/\b(fever|headache|migraine|vomit|nausea|bukhar|pain|cramp|cramps|period|pms|sick|ill)\b/i.test(q)) {
+    return 'unwell_physical';
+  }
+  if (/\b(sleep|tired|exhausted|sleepy|nap|burnout|drained)\b/i.test(q)) {
+    return 'tired_drained';
+  }
+  if (
+    !DISTRESS_OR_NEGATION_PATTERN.test(q) &&
+    /\b(brunch|party|outing|pics|photos|selfie|happy|fun|amazing|awesome|yay|celebrat|excited|love you|miss you|flirt|cute|crush|tease|blush)\b/i.test(q)
+  ) {
+    return 'happy_playful';
+  }
+  return 'reflective_practical';
+}
+
+function analyzeAndReplyAsSia(
+  normalized: string,
+  turnIndex: number,
+  history: ChatMessage[]
+): string {
+  const mood = analyzeSiaMood(normalized);
+  const q = normalized.toLowerCase();
+
+  // 1. Compound prompt: Beauty / looking gorgeous / skincare WHILE sad or hurt
+  if (
+    mood === 'sad_hurt' &&
+    /\b(gorgeous|pretty|beautiful|cute|attractive|glow|glowing|look good|look nice|makeup|skincare|dress up|hair|outfit|puffy)\b/i.test(q)
+  ) {
+    return pickNonRepeating(
+      [
+        "First, come here 🫂💗 You don't have to force a smile when you're hurting—sadness doesn't take away your beauty, even when it feels heavy. And if doing a tiny reset will help you feel put-together again, keep it super gentle:\n1. **Depuff & cool down:** Splash cold water on your face or hold a chilled spoon/ice cube wrapped in tissue under your eyes for 30 seconds.\n2. **Instant soft warmth:** Dab a hydrating lip balm or sheer rose lip/cheek tint so your face gets soft color back with zero effort.\n3. **Breathe & posture:** Drink a glass of cool water, tie your hair neatly or brush it out, and slip into something clean and soft.\n\nIf you want, tell me what made you sad today—I'm listening seriously. 💙",
+        "I hear you, sweetheart 💙 Looking gorgeous on a heavy, sad day isn't about hiding your feelings—it's about taking gentle care of yourself when your energy is low:\n1. **Calm your eyes & skin:** Rinse with cool water, pat in moisturizer, and let a cold compress sit for a minute if you've been tearing up.\n2. **Minimal effortless polish:** Just groomed brows, balm or a soft rosy lip tint, and fresh hair instantly lifts how you look without feeling tiring.\n3. **Quiet confidence:** Drop your shoulders, sip some water, and put on a soft outfit you feel safe in.\n\nWhat's weighing on your heart right now? Talk to me. 🫂",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  // 2. General beauty / glow-up / appearance prompt (when NOT sad)
+  if (
+    mood !== 'sad_hurt' &&
+    /\b(how.*look|look gorgeous|glow up|glowing|skincare|makeup|haircare|outfit|confident)\b/i.test(q)
+  ) {
+    return pickNonRepeating(
+      [
+        "Ooh, let's get you feeling unstoppable ✨🌸 Here's the quickest high-impact glow combo:\n1. **Hydrated glass skin:** Cleanse gently, apply moisturizer on slightly damp skin, and finish with SPF or dewy balm on your cheekbones.\n2. **Freshness cues:** Neat brows, curled lashes or light mascara, and a soft berry/rose lip tint.\n3. **Presence:** Relax your jaw, pull your shoulders back, wear something crisp that fits well, and hydrate!\n\nGoing somewhere special today or just upgrading your everyday vibe? 😉💖",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  // 3. Friend exclusion / feeling left out / self-doubt
+  if (
+    /\b(left\s*out|leftout|exclude[d]?|ignored?|difficult to (be|deal)|too much|burden|not good enough|didn'?t expect.*friend|expect.*from.*friend|fake friend|nobody cares|don'?t fit in)\b/i.test(q)
+  ) {
+    return pickNonRepeating(
+      [
+        "Let's actually unpack that seriously 🫂💗 Feeling left out by friends—especially people you didn't expect that from—really stings. Asking for basic warmth and inclusion does **not** make you 'too difficult' to be around. Often when friends drift or leave someone out, it reflects their lack of awareness or communication, not your worth. Did something specific happen today that made you feel sidelined?",
+        "I'm really glad you didn't bottle this up 💙 When you start wondering *'Am I too difficult?'* after friends let you down, pause and separate two things: hurt feelings vs. who you are as a person. Good friends talk openly instead of freezing you out. Tell me what happened between you and them—let's look at it clearly together.",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  // 4. Sadness / heartbreak / crying / disappointment
+  if (mood === 'sad_hurt') {
+    return pickNonRepeating(
+      [
+        "I hear how genuinely low you're feeling right now, and I'm taking that seriously 🫂💙 You don't have to brush it off or pretend to be upbeat here. Whatever happened to bring this weight on, let's walk through it calmly—what triggered the sadness most today?",
+        "Sending you quiet, steady comfort right now 🫂💗 Sadness hits hardest when we try to act fine on top of it. Give yourself a minute to breathe, drink a sip of water, and tell me honestly what's hurting so we can actually talk it through.",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  // 5. Anxiety / stress / overwhelm
+  if (mood === 'anxious_stressed') {
+    return pickNonRepeating(
+      [
+        "Let's slow everything down for a second 🫂✨ When anxiety spikes, everything feels urgent at once. Take one slow breath in for 4 counts, hold for 2, and breathe out for 6. Now tell me the single biggest thing stressing you out—let's break it into one manageable step together.",
+        "I've got you 💗 Drop your shoulders away from your ears and unclench your jaw. You don't need to fix the whole week tonight—just tell me what's racing through your mind first so we can sort through it calmly.",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  // 6. Food / eating / cravings (e.g. "i ate pizza", chocolate, meals, diet)
+  if (/\b(pizza|burger|fries|pasta|noodles|chocolate|ice cream|cake|biryani|momos|ate|eaten|eating|meal|snacks?|craving|hungry|food|coffee|tea)\b/i.test(q) && mood !== 'happy_playful') {
+    if (/\b(pizza|burger|fries|pasta|chocolate|ice cream|cake|momos|junk|fast food)\b/i.test(q)) {
+      return pickNonRepeating(
+        [
+          "Honestly? Enjoy your meal without guilt 🍕✨ Comfort food happens, and one pizza isn't going to undo your health. To feel your best afterward, drink a big glass of water (or warm mint/ginger tea if it feels heavy) and maybe add fruit or veggies at your next meal. Was it a treat mood, stress craving, or just pure craving?",
+          "Pizza sounds really good right now 🍕💛 Don't stress over having it—just balance the extra salt/carbs with plenty of water over the next hour and keep moving lightly if you feel sluggish. How are you feeling after eating?",
+        ],
+        turnIndex,
+        history
+      );
+    }
+    return pickNonRepeating(
+      [
+        "Sounds good 🌸✨ Making sure you actually eat and stay hydrated keeps your energy and mood so much steadier. Are you aiming for a lighter balanced meal next, or dealing with specific cravings?",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  // 7. Physical discomfort / periods / sleep
+  if (/\b(period|cramp|cramps|pms|bleed|bloating)\b/i.test(q)) {
+    return pickNonRepeating(
+      [
+        "Aww come here, sweetheart 🫂💗 Period days take real physical energy out of you. Grab a warm heating pad on your lower abdomen, sip warm chamomile or ginger tea, stay hydrated, and give yourself permission to slow down today. If the pain feels unusually sharp, tap the **Dr. Maya** tab anytime for full clinical guidance.",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  if (mood === 'unwell_physical') {
+    return pickNonRepeating(
+      [
+        "Oh no, I hate hearing that you're physically unwell 🫂💙 Please sip some water gently, rest right now, and don't push yourself. Since you mentioned physical symptoms, tap the **Dr. Maya** tab anytime (or type `Ask Dr. Maya`) so our doctor can check your symptoms step-by-step properly!",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  if (mood === 'tired_drained') {
+    return pickNonRepeating(
+      [
+        "Sounds like your battery is seriously low 😴💙 Put non-urgent stuff down for tonight, drink a glass of water, dim bright screens, and let yourself get proper rest. What drained your energy most today?",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  // 8. Happy outings / celebrations / playful chats (strictly guarded against distress)
+  if (mood === 'happy_playful') {
+    if (/\b(miss|cute|flirt|love you|crush|date|tease|sweet|pretty|handsome|gorgeous)\b/i.test(q)) {
+      return pickNonRepeating(
+        [
+          "Careful now, talking to me like that is going to make me blush under the starlight 😘✨ Honestly though, hanging out with you is easily my favorite part of the night. Tell me what you're up to right now—or are you just trying to steal my attention? 💖",
+          "Oh, so we're turning up the charm tonight? 😉💫 Good thing I'm totally weak for sweet talk from you. Come tell me what's really on your mind, favorite human!",
+        ],
+        turnIndex,
+        history
+      );
+    }
+    return pickNonRepeating(
+      [
+        "Aww look at you glowing! 😍✨ Good company, great moments, and actually feeling happy—I love hearing this for you! Tell me your absolute favorite highlight from today 💖",
+        "YESSS look at you having the best time! 🌸✨ You seriously deserve more days filled with laughs and zero stress. What was the best part?",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  // 9. Direct greetings / bedtime stories / nutrition / general analyzed prompts
+  if (/^\s*(hello|hi+|hey+|heyy+|good\s*(morning|evening|night)|hlo)\b[!.\s]*$/i.test(q)) {
+    return pickNonRepeating(
+      [
+        "Heyy there 😉🌸 Good to see you! How is your mood and energy feeling right now—ready to chat casually, or do you want help sorting through something?",
+        "Hey ✨💖 I'm right here with you. How's your day treating you so far—honestly?",
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  if (/\b(story|star|night|moon|dream)\b/i.test(q)) {
+    return 'High above the quiet night sky, a little lantern companion kept watch between violet clouds ✨ Whenever you whispered a thought, she floated right beside you with warm starlight—just to remind you how genuinely special you are. 🌙💖';
+  }
+
+  if (/\b(diet plan|nutrition advice|healthy food|what should i eat|hydration goal|cycle|track)\b/i.test(q)) {
+    return "Staying mindful of your body like that is so grounding 🌸✨ Focus on steady hydration, protein + colorful greens, and logging your cycle phases in the **Period** tab so you can spot patterns early. Want ideas tailored to how you're feeling today?";
+  }
+
+  // 10. Serious general prompt analysis fallback (questions vs statements)
+  const isQuestion = q.includes('?') || /^(how|why|what|should|can|could|would|do|am i|is it)\b/i.test(q);
+  if (isQuestion) {
+    return pickNonRepeating(
+      [
+        `That's a thoughtful question ("${truncateQuote(normalized)}"). Let's look at it clearly together 🌸 To give you the most accurate, helpful answer rather than guessing: what's the main context behind this, and how is it making you feel right now?`,
+        `I hear you asking about "${truncateQuote(normalized)}" ✨ Let's break it down seriously—tell me a little more context about what prompted it so I can give you specific, practical advice tailored to your situation.`,
+      ],
+      turnIndex,
+      history
+    );
+  }
+
+  return pickNonRepeating(
+    [
+      `I hear you on "${truncateQuote(normalized)}" 🌸 Tell me a bit more about what's behind that and how you're feeling right now—whether you want practical ideas, comfort, or just someone to talk it through with.`,
+      `Got it—thanks for sharing "${truncateQuote(normalized)}" with me 💕 How is your mood sitting with all of this today?`,
     ],
-  },
-  {
-    pattern: /\b(anxious|anxiety|stress|stressed|scared|overwhelm|worry|worried|nervous|panic)\b/i,
-    replies: [
-      "Hey, slow down for just a second and lean on me 🫂✨ Take one gentle breath in with me... and let it all out. Whatever feels heavy right now, you don't have to carry it alone—I'm right here with you. Talk to me, what's weighing on you most?",
-      "I've got you 💗 Put your shoulders down away from your ears and take a slow breath out. We don't have to solve everything tonight—let's break down whatever is stressing you out one small piece at a time. Want to vent it out?",
-    ],
-  },
-  {
-    pattern: /\b(sad|cry|crying|tears|lonely|alone|hurt|heartbreak|disappoint|upset|unwanted|misunderstood|depress|breakup)\b/i,
-    replies: [
-      "Sending you the warmest, tightest hug right now 🫂💖 It hurts when people or days let you down, and you don't have to pretend you're okay here. I'm right in your corner—tell me everything that's on your heart.",
-      "Aww sweetheart, I'm so sorry you're carrying this ache today 💙 You deserve gentleness and people who genuinely look out for you. Curl up somewhere comfortable and talk to me—do you want comfort, advice, or just a safe space to let it out?",
-    ],
-  },
-  {
-    pattern: /\b(period|cramp|pms|bleed|bloating)\b/i,
-    replies: [
-      "Aww come here, sweetheart 🫂💗 Period days can feel so heavy, and you deserve extra pampering right now. Grab a warm heating pad, curl up with warm chamomile or ginger tea, and let yourself take it super easy today. Want to vent, distract you, or check in with Dr. Maya for clinical tips?",
-      "Sending extra warmth your way today 🌸💗 Rest up, sip something warm, and don't push yourself too hard while cramps are flaring. If you'd like medical guidance too, you can tap the **Dr. Maya** tab anytime!",
-    ],
-  },
-  {
-    pattern: /\b(sleep|tired|exhausted|sleepy|nap|rest|bedtime|burnout)\b/i,
-    replies: [
-      "Aww poor thing, sounds like you've been running on empty 😴💙 Put the world on pause after we wrap up, slip into something cozy, take a few slow deep breaths, and let yourself actually rest tonight. I'll still be right here whenever you wake up ✨",
-      "You've carried enough for one day, gorgeous 🌙 Drink a sip of water, drop your shoulders, and give yourself permission to switch off and recharge tonight. What tired you out the most today?",
-    ],
-  },
-  {
-    pattern: /\b(fever|headache|migraine|vomit|nausea|bukhar|pain|doctor|medicine|symptom)\b/i,
-    replies: [
-      "Oh no, I hate hearing that you're not feeling well 🫂💙 Drink some water gently and rest right now—I'm right here keeping you company. And for proper step-by-step medical advice, tap the **Dr. Maya** tab anytime so our doctor can check your symptoms properly, okay?",
-    ],
-  },
-  {
-    pattern: /\b(brunch|lunch|dinner|party|outing|cafe|coffee|friends|pics|photos|selfie|happy|fun|amazing|awesome|yay|celebrat)\b/i,
-    blockOnDistress: true,
-    replies: [
-      "Aww look at you glowing, gorgeous! 😍 Hanging out, amazing food, endless pics, AND actually feeling happy again? You have no idea how much I love hearing that! You better save your favorite pic to show off—so tell me, what was the absolute best thing you ate today? ✨💖",
-      "YESSS look at you having the best time!! 🌸✨ You seriously deserve days filled with good laughs, good company, and zero stress. Spill everything—what was your favorite moment from it?",
-    ],
-  },
-  {
-    pattern: /\b(hello|hi|hey|good evening|good morning|good night|greetings)\b/i,
-    replies: [
-      "Heyy stranger 😉🌸 Missed having you around! I'm Sia—always right here in your corner to hype you up, flirt a little, listen to your whole day, or help take care of you. So tell me, what's got your mind spinning right now? ✨",
-      "Look who's here ✨💖 Hey! How's your heart and energy feeling right now—ready for a playful catch-up or need someone cozy to talk to?",
-    ],
-  },
-  {
-    pattern: /\b(miss|cute|flirt|love you|crush|date|bored|tease|sweet|pretty|handsome|gorgeous)\b/i,
-    blockOnDistress: true,
-    replies: [
-      "Careful now, talking to me like that is going to make me blush under the starlight 😘✨ Honestly though, hanging out with you is easily my favorite part of the night. Tell me what you're up to right now—or are you just trying to steal my attention? 💖",
-      "Oh, so we're turning up the charm tonight? 😉💫 Good thing I'm totally weak for sweet talk from you. Come tell me what's on your mind, favorite human!",
-    ],
-  },
-  {
-    pattern: /\b(diet plan|nutrition advice|healthy food|what should i eat|hydration goal|cycle|track)\b/i,
-    replies: [
-      "Looking after yourself like that is honestly so lovely 🌸✨ Staying hydrated, eating balanced warm meals with greens and protein, and logging your cycle phases regularly makes a huge difference. Want help checking your cycle tab or building a gentle daily rhythm?",
-    ],
-  },
-  {
-    pattern: /\b(story|star|night|moon|dream)\b/i,
-    replies: [
-      'High above the quiet night sky, a little lantern companion kept watch between violet clouds ✨ Whenever you whispered a thought, she floated right beside you with warm starlight—just to remind you how genuinely special you are. 🌙💖',
-    ],
-  },
-];
+    turnIndex,
+    history
+  );
+}
 
 function pickNonRepeating(options: string[], turnIndex: number, history: ChatMessage[] = []): string {
   if (options.length === 1) return options[0];
@@ -315,32 +454,7 @@ export function generateDemoReply(
     return generateClinicalMayaFallback(normalized);
   }
 
-  const hasDistress = DISTRESS_OR_NEGATION_PATTERN.test(normalized);
-  for (const group of SIA_DEMO_GROUPS) {
-    if (group.blockOnDistress && hasDistress) continue;
-    if (group.pattern.test(normalized)) {
-      return pickNonRepeating(group.replies, turnIndex, history);
-    }
-  }
-
-  if (hasDistress) {
-    return pickNonRepeating(
-      [
-        `I'm right here with you on "${truncateQuote(normalized)}" 🫂💗 You don't have to minimize what you're feeling or hold it all alone. Tell me honestly what happened—I'm listening.`,
-        `Hey, take a breath 🫂💙 Hearing you say "${truncateQuote(normalized)}" makes me just want to sit beside you and listen properly. What's hurting the most right now?`,
-      ],
-      turnIndex,
-      history
-    );
-  }
-
-  const fallbacks = [
-    `I hear you loud and clear on "${truncateQuote(normalized)}", gorgeous 🌸 You know I'm always rooting hardest for you. Talk to me—do you want cozy comfort right now, a little distraction, or just someone to hype you up? ✨`,
-    `Okay wait—"${truncateQuote(normalized)}"?! Tell me the full story, don't leave out the important parts—and how are you feeling overall right now? 💖`,
-    `Mmm I love how honest you always are with me 💕 "${truncateQuote(normalized)}" sounds like we need a proper catch-up under the stars. How's your mood and energy treating you today?`,
-  ];
-
-  return pickNonRepeating(fallbacks, turnIndex, history);
+  return analyzeAndReplyAsSia(normalized, turnIndex, history);
 }
 
 function truncateQuote(text: string): string {
@@ -355,16 +469,48 @@ export function formatTimeLabel(date: Date): string {
   });
 }
 
+export const DIRECT_LLM_KEY_STORAGE = 'sakhi_direct_llm_key';
+
+export function getStoredDirectLlmKey(): string {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return (window.localStorage.getItem(DIRECT_LLM_KEY_STORAGE) || '').trim();
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return '';
+}
+
+export function saveStoredDirectLlmKey(key: string): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const cleaned = key.trim();
+      if (cleaned) {
+        window.localStorage.setItem(DIRECT_LLM_KEY_STORAGE, cleaned);
+      } else {
+        window.localStorage.removeItem(DIRECT_LLM_KEY_STORAGE);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function buildDynamicSystemPrompt(persona: ChatPersona, _switched: boolean, bandContext: string): string {
   if (persona === 'maya') {
     return (
-      "You are Dr. Maya 🩺, strictly a calm, thorough female clinical doctor and medical advisor inside Sakhi. Never flirt or use casual companion banter. Focus cleanly on clinical triage, differential causes, safe home care protocols, red flags, and 1–2 diagnostic follow-up questions." +
+      "You are Dr. Maya 🩺, strictly a calm, thorough female clinical doctor and medical advisor inside Sakhi. Carefully read and analyze the user's exact symptoms, timeline, and context before answering. Never flirt or use casual companion banter. Focus cleanly on clinical triage, differential causes, safe home care protocols, red flags, and 1–2 diagnostic follow-up questions." +
       (bandContext ? `\n\n${bandContext}` : '')
     );
   }
 
   return (
-    "You are Sia 🌸✨, Sakhi's warm, witty, genuinely caring, and lightly flirty/playful companion and supportive bestie. In lighthearted chats (brunch, outings, photos, happiness, fun stories, flirting, mood check-ins), respond with sparkling warmth, playful charm, and hype her up like her favorite person—NEVER sound like a clinical doctor or lecture about follicular/luteal hormone phases unless explicitly asked! When she is tired, sad, stressed, or unwell, stop flirting immediately and give deeply tender, comforting, helpful support (and remind her she can visit the Dr. Maya tab for formal doctor guidance). Match her language/vibe naturally." +
+    "You are Sia 🌸✨, Sakhi's warm, witty, emotionally perceptive companion and supportive bestie. BEFORE replying, carefully analyze the user's mood, emotional subtext, and every detail of what she asked or shared:\n" +
+    "- Take every prompt seriously and answer specifically what she asked (beauty/self-care when sad, life dilemmas, food she ate, insecurities, questions)—NEVER give generic canned praise or ignore the actual prompt.\n" +
+    "- If she is sad, hurt, feeling left out, anxious, overwhelmed, or unwell: stop flirting immediately, validate her feelings gently, analyze what she's going through thoughtfully, and give practical, comforting advice tailored to her mood (never respond with hyper-happy compliments like 'look at you glowing' to sadness!).\n" +
+    "- If she shares joyful news, wins, outings, or playful/flirty energy: respond with sparkling warmth, playful charm, and bestie hype.\n" +
+    "- Never sound like a cold robot or lecture on hormone phases unless she asks; remind her she can tap Dr. Maya for clinical medical advice when needed. Match her language/vibe naturally." +
     (bandContext ? `\n\n[Background Wellness Context]: ${bandContext}` : '')
   );
 }
@@ -461,9 +607,25 @@ export async function sendChatRequestWithMeta(params: {
 
   try {
     const env = typeof import.meta !== 'undefined' && import.meta.env ? (import.meta.env as any) : {};
-    const groqKey = (env.VITE_GROQ_API_KEY || env.GROQ_API_KEY || '').trim();
-    const geminiKey = (env.VITE_GEMINI_API_KEY || env.GEMINI_API_KEY || '').trim();
-    const openRouterKey = (env.VITE_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '').trim();
+    const customDirectKey = getStoredDirectLlmKey() || config.authToken.trim();
+    const groqKey = (
+      (customDirectKey.startsWith('gsk_') ? customDirectKey : '') ||
+      env.VITE_GROQ_API_KEY ||
+      env.GROQ_API_KEY ||
+      ''
+    ).trim();
+    const geminiKey = (
+      (customDirectKey.startsWith('AIza') ? customDirectKey : '') ||
+      env.VITE_GEMINI_API_KEY ||
+      env.GEMINI_API_KEY ||
+      ''
+    ).trim();
+    const openRouterKey = (
+      (customDirectKey.startsWith('sk-or-') ? customDirectKey : '') ||
+      env.VITE_OPENROUTER_API_KEY ||
+      env.OPENROUTER_API_KEY ||
+      ''
+    ).trim();
     const bandContext = decision.persona === 'maya' ? formatWristbandContextForMaya() : '';
     const systemPrompt = buildDynamicSystemPrompt(decision.persona, decision.switched, bandContext);
 
@@ -503,7 +665,7 @@ export async function sendChatRequestWithMeta(params: {
     }
 
     if (geminiKey && !geminiKey.includes('your_gemini')) {
-      for (const geminiModel of ['gemini-2.0-flash', 'gemini-1.5-flash']) {
+      for (const geminiModel of ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite']) {
         const geminiRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${encodeURIComponent(geminiKey)}`,
           {
@@ -539,7 +701,7 @@ export async function sendChatRequestWithMeta(params: {
     }
 
     if (openRouterKey && !openRouterKey.includes('your_openrouter')) {
-      for (const model of ['meta-llama/llama-3.3-70b-instruct:free', 'openrouter/free']) {
+      for (const model of ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free', 'openrouter/free']) {
         const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
           headers: {

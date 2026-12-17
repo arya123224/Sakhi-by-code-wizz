@@ -7,7 +7,7 @@ import type {
   FairyScalePreset,
   StardustPreset,
 } from '../../types/chat';
-import { validateBackendConfig } from '../../utils/chatAdapter';
+import { getStoredDirectLlmKey, saveStoredDirectLlmKey, validateBackendConfig } from '../../utils/chatAdapter';
 
 interface BackendConfigModalProps {
   isOpen: boolean;
@@ -27,11 +27,13 @@ export function BackendConfigModal({
   onUpdateAppearance,
 }: BackendConfigModalProps) {
   const [draft, setDraft] = useState<BackendConfig>(backendConfig);
+  const [directKey, setDirectKey] = useState<string>(() => getStoredDirectLlmKey());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setDraft(backendConfig);
+      setDirectKey(getStoredDirectLlmKey());
       setError(null);
     }
   }, [isOpen, backendConfig]);
@@ -55,6 +57,7 @@ export function BackendConfigModal({
       return;
     }
     setError(null);
+    saveStoredDirectLlmKey(directKey);
     onSaveBackend({
       ...draft,
       endpointUrl: draft.endpointUrl.trim(),
@@ -218,6 +221,26 @@ export function BackendConfigModal({
               ready to connect your live API.
             </p>
           )}
+
+          <div>
+            <label
+              htmlFor="direct-llm-api-key"
+              className="block text-xs font-medium text-[#5F4E63] dark:text-[#A4ABC6]"
+            >
+              Direct AI API Key — Groq / Gemini / OpenRouter (optional)
+            </label>
+            <input
+              id="direct-llm-api-key"
+              type="password"
+              value={directKey}
+              onChange={(e) => setDirectKey(e.target.value)}
+              placeholder="Paste gsk_..., AIza..., or sk-or-v1-... to call live AI directly"
+              className="mt-1.5 w-full rounded-xl border border-[#2A1F2D]/[0.12] bg-white px-3.5 py-2.5 font-mono text-sm text-[#251A28] placeholder:text-[#97859C] focus:border-[#C97B2E] focus:outline-none dark:border-white/[0.1] dark:bg-[#0A0C18] dark:text-[#F3F4F8] dark:placeholder:text-[#5F6684] dark:focus:border-[#F7D96B]/55"
+            />
+            <p className="mt-1 text-[11px] text-[#7A6880] dark:text-[#848BA8]">
+              Stored only in your browser for live mood-aware answers when the backend server is offline.
+            </p>
+          </div>
 
           {error ? (
             <p

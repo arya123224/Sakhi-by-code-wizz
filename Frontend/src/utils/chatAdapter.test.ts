@@ -117,10 +117,20 @@ test('generateDemoReply validates distress when user mentions feeling left out b
   const msg = "Sometimes I feel too leftout. Am I too difficult to be there with!didn't expect this from my friends";
   const reply1 = generateDemoReply(msg, 0, 'sia');
   assert.ok(!reply1.toLowerCase().includes('glowing, gorgeous'));
-  assert.ok(/left out|too difficult|stings|hurt|include you/i.test(reply1));
+  assert.ok(/left out|too difficult|stings|hurt|sidelined/i.test(reply1));
 
   const reply2 = generateDemoReply(msg, 0, 'sia', [
     { id: 'a1', role: 'assistant', content: reply1, timestamp: '8:02 AM' },
   ]);
   assert.notEqual(reply2, reply1);
+});
+
+test('generateDemoReply analyzes compound mood + topic prompts seriously (sad + gorgeous, food)', () => {
+  const sadGlow = generateDemoReply('when i am sad how can i look gorgeous', 0, 'sia');
+  assert.ok(!sadGlow.toLowerCase().includes('aww look at you glowing, gorgeous'));
+  assert.ok(/sad|heavy|cold water|cool water|lip/i.test(sadGlow));
+
+  const pizza = generateDemoReply('i ate pizza', 0, 'sia');
+  assert.ok(/pizza/i.test(pizza));
+  assert.ok(!pizza.toLowerCase().includes('okay wait—i ate pizza?!'));
 });

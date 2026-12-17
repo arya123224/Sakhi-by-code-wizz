@@ -83,11 +83,8 @@ export function ChatbotInterface() {
   const [fairyMood, setFairyMood] = useState<FairyMood>('idle');
   const [focusedMessageId, setFocusedMessageId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [personaPreference, setPersonaPreference] = useState<PersonaModePreference>('auto');
-  const [activePersona, setActivePersona] = useState<ChatPersona>(() => {
-    const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
-    return lastAssistant?.persona === 'maya' ? 'maya' : 'sia';
-  });
+  const [personaPreference, setPersonaPreference] = useState<PersonaModePreference>('sia');
+  const [activePersona, setActivePersona] = useState<ChatPersona>('sia');
 
   useEffect(() => {
     try {
@@ -493,7 +490,7 @@ export function ChatbotInterface() {
           >
             <span>{activePersona === 'maya' ? '🩺 Clinical' : '🌸 Companion'}</span>
             <span className="opacity-70">
-              · {personaPreference === 'auto' ? 'Auto' : 'Pinned'}
+              · {personaPreference === 'auto' ? 'Auto' : personaPreference === 'maya' ? 'Doctor' : 'Sia'}
             </span>
           </button>
         </div>

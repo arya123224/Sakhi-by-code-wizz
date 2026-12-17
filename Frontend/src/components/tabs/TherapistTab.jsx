@@ -163,7 +163,7 @@ export const TherapistTab = () => {
               messages: [
                 {
                   role: 'system',
-                  content: "You are Dr. Maya, a warm, attentive, and highly trained female clinical wellness doctor for women. You evaluate symptoms with clinical accuracy, empathy, practical home protocols, and clear red flags. Respond concisely, warmly, and medically accurately." + (formatWristbandContextForMaya() ? `\n\n${formatWristbandContextForMaya()}` : '')
+                  content: "You are Dr. Maya, strictly a calm, board-certified style female clinical doctor and medical advisor for women. Never flirt or use friend chit-chat. Give structured, medically accurate differential insights, concrete home care protocols, red flags, and 1–2 diagnostic follow-up questions." + (formatWristbandContextForMaya() ? `\n\n${formatWristbandContextForMaya()}` : '')
                 },
                 ...historyPayload.slice(-6),
                 { role: 'user', content: userText }
@@ -196,7 +196,7 @@ export const TherapistTab = () => {
               messages: [
                 {
                   role: 'system',
-                  content: "You are Dr. Maya, a compassionate female medical and wellness doctor. Address the user's symptoms clinically and empathetically."
+                  content: "You are Dr. Maya, strictly a calm female clinical medical doctor and advisor. Give structured symptom evaluation, practical home protocols, red flags, and targeted medical questions."
                 },
                 ...historyPayload.slice(-6),
                 { role: 'user', content: userText }

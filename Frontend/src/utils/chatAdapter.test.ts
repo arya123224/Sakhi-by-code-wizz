@@ -82,28 +82,33 @@ test('buildBackendRequestBody maps custom field and preserves history', () => {
   assert.deepEqual(body.history, [{ role: 'user', content: 'Previous' }]);
 });
 
-test('generateDemoReply returns deterministic non-empty preview text', () => {
+test('generateDemoReply keeps Sia warm/playful on brunch stories and switches cleanly to Dr. Maya when specified', () => {
   const story = generateDemoReply('Tell me a bedtime story about a star', 0);
   assert.ok(story.length > 30);
-  const fallback = generateDemoReply('What is the weather on Mars?', 1);
-  assert.ok(fallback.includes('What is the weather on Mars?'));
+
+  const brunch = generateDemoReply(
+    'Today i went out for brunch with my friends and it was so fun !had loads of food and clicked a ocean of pics!felt happy after a long time',
+    0,
+    'sia'
+  );
+  assert.ok(!brunch.toLowerCase().includes('follicular'));
+  assert.ok(brunch.toLowerCase().includes('brunch') || brunch.toLowerCase().includes('gorgeous') || brunch.toLowerCase().includes('happy'));
+
+  const doctor = generateDemoReply('I have fever 101F and chills', 0, 'maya');
+  assert.ok(doctor.includes('Dr. Maya'));
 });
 
-test('detectConversationPersona dynamically switches between Sia and Dr. Maya based on conversation', () => {
-  const casual = detectConversationPersona('Hey, tell me something uplifting today!', []);
-  assert.equal(casual.persona, 'sia');
+test('detectConversationPersona keeps Sia as pure Sia by default and allows explicit/auto Dr. Maya switching', () => {
+  const brunchDefault = detectConversationPersona('Had loads of food at brunch with friends!', []);
+  assert.equal(brunchDefault.persona, 'sia');
 
-  const clinical = detectConversationPersona('I have a high fever and headache since morning', [], 'sia');
-  assert.equal(clinical.persona, 'maya');
-  assert.equal(clinical.switched, true);
+  const casualAuto = detectConversationPersona('Hey, tell me something uplifting today!', [], 'sia', 'auto');
+  assert.equal(casualAuto.persona, 'sia');
 
-  const followUp = detectConversationPersona('It is 101 degrees', [
-    { id: '1', role: 'user', content: 'I have fever and headache', timestamp: '6:50 AM' },
-  ], 'maya');
-  assert.equal(followUp.persona, 'maya');
-  assert.equal(followUp.switched, false);
+  const clinicalAuto = detectConversationPersona('I have a high fever and headache since morning', [], 'sia', 'auto');
+  assert.equal(clinicalAuto.persona, 'maya');
+  assert.equal(clinicalAuto.switched, true);
 
-  const backToSia = detectConversationPersona('Thanks, feeling better! Tell me a bedtime story', [], 'maya');
-  assert.equal(backToSia.persona, 'sia');
-  assert.equal(backToSia.switched, true);
+  const explicitMaya = detectConversationPersona('Ask Dr. Maya what I should do', [], 'sia', 'auto');
+  assert.equal(explicitMaya.persona, 'maya');
 });

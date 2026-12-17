@@ -19,89 +19,58 @@ export interface ChatResponseWithMeta {
   reason: string;
 }
 
-const CLINICAL_KEYWORDS =
-  /\b(fever|pyrexia|temp(erature)?|chills|headache|migraine|pain|cramp(s)?|ache|sore|nausea|vomit|puk(e|ing)|stomach|abdomen|belly|diarrhea|loose motion|acidity|gastric|cough|cold|throat|flu|congestion|dizzy|dizziness|vertigo|faint|weakness|fatigue|chest pain|breath|shortness of breath|bleed(ing)?|heavy flow|spotting|clot|missed period|late period|pcos|pcod|endometrio|uti|infection|rash|itching|pill|medicine|tablet|dosage|paracetamol|ibuprofen|diagnos|symptom(s)?|doctor|hospital|emergency|bpm|spo2|oxygen|blood pressure|hypertension|anemia|thyroid|insomnia|panic attack|bukhar|dard|chakkar|tabiyat|dawai|ghabrahat)\b/i;
-
-const CASUAL_OR_SIA_PATTERN =
-  /^(hi+|hii+|hey+|hello|helo|good morning|good evening|good afternoon|good night|thanks|thank you|thx|ok|okay|cool|nice|bye|gn|gm)\b|\b(story|joke|motivate|motivation|affirmation|hype me|chat with me|just talk|talk as sia|be sia|switch to sia|daily routine|planner|self care|self-care|feeling better|all good)\b/i;
-
 const EXPLICIT_MAYA_PATTERN =
-  /\b(dr\.?\s*maya|doctor maya|talk to (a )?doctor|medical advice|switch to maya|ask maya)\b/i;
+  /\b(dr\.?\s*maya|doctor maya|switch to maya|ask maya)\b/i;
+
+const EXPLICIT_SIA_PATTERN =
+  /\b(talk to sia|switch to sia|be sia)\b/i;
+
+const CLINICAL_KEYWORDS =
+  /\b(fever|pyrexia|temp(erature)?|chills|headache|migraine|pain|cramp(s)?|nausea|vomit|stomach ache|diarrhea|cough|dizzy|vertigo|faint|chest pain|shortness of breath|heavy bleeding|pcos|pcod|uti|infection|medicine|tablet|dosage|symptom(s)?|diagnosis|bukhar|chakkar)\b/i;
 
 export function detectConversationPersona(
   userText: string,
   history: ChatMessage[] = [],
   previousPersona?: ChatPersona,
-  preference: PersonaModePreference = 'auto',
+  preference: PersonaModePreference = 'sia',
   bandRiskLevel: 'normal' | 'elevated' | 'critical' = 'normal'
 ): PersonaDecision {
   if (preference === 'maya') {
     return {
       persona: 'maya',
       switched: Boolean(previousPersona && previousPersona !== 'maya'),
-      reason: 'Pinned to Dr. Maya clinical mode',
+      reason: 'Dr. Maya clinical doctor mode',
     };
   }
   if (preference === 'sia') {
     return {
       persona: 'sia',
       switched: Boolean(previousPersona && previousPersona !== 'sia'),
-      reason: 'Pinned to Sia companion mode',
+      reason: 'Sia companion mode',
     };
   }
 
   const trimmed = (userText || '').trim();
-
+  if (EXPLICIT_SIA_PATTERN.test(trimmed)) {
+    return { persona: 'sia', switched: previousPersona === 'maya', reason: 'Switched to Sia' };
+  }
   if (EXPLICIT_MAYA_PATTERN.test(trimmed)) {
-    return {
-      persona: 'maya',
-      switched: previousPersona !== 'maya',
-      reason: 'User asked for Dr. Maya',
-    };
+    return { persona: 'maya', switched: previousPersona !== 'maya', reason: 'Switched to Dr. Maya' };
   }
-
-  if (bandRiskLevel === 'critical' || bandRiskLevel === 'elevated') {
-    return {
-      persona: 'maya',
-      switched: previousPersona !== 'maya',
-      reason: `Elevated wristband telemetry (${bandRiskLevel})`,
-    };
+  if (bandRiskLevel === 'critical') {
+    return { persona: 'maya', switched: previousPersona !== 'maya', reason: 'Critical wristband alert' };
   }
-
   if (CLINICAL_KEYWORDS.test(trimmed)) {
-    return {
-      persona: 'maya',
-      switched: previousPersona !== 'maya',
-      reason: 'Health symptoms or clinical topic detected',
-    };
+    return { persona: 'maya', switched: previousPersona !== 'maya', reason: 'Clinical symptom context' };
   }
-
-  if (CASUAL_OR_SIA_PATTERN.test(trimmed)) {
-    return {
-      persona: 'sia',
-      switched: previousPersona === 'maya',
-      reason: 'Casual / companion conversation detected',
-    };
-  }
-
-  const recentUserTurns = history
-    .filter((m) => m.role === 'user')
-    .slice(-2)
-    .map((m) => m.content)
-    .join(' ');
-
-  if (previousPersona === 'maya' && trimmed.split(/\s+/).length <= 12 && CLINICAL_KEYWORDS.test(recentUserTurns)) {
-    return {
-      persona: 'maya',
-      switched: false,
-      reason: 'Continuing clinical follow-up',
-    };
+  if (previousPersona === 'maya' && history.some((h) => h.role === 'user' && CLINICAL_KEYWORDS.test(h.content)) && trimmed.split(/\s+/).length <= 10) {
+    return { persona: 'maya', switched: false, reason: 'Continuing clinical follow-up' };
   }
 
   return {
     persona: 'sia',
     switched: previousPersona === 'maya',
-    reason: 'Companion & everyday wellness mode',
+    reason: 'Sia companion mode',
   };
 }
 
@@ -205,62 +174,78 @@ export function buildBackendRequestBody(
 
 const SIA_DEMO_RESPONSES: Array<{ pattern: RegExp; reply: string }> = [
   {
-    pattern: /\b(hello|hi|hey|good evening|good morning|greetings)\b/i,
+    pattern: /\b(brunch|lunch|dinner|party|outing|cafe|coffee|friends|pics|photos|selfie|happy|fun|amazing|awesome|yay|celebrat)\b/i,
     reply:
-      "Hello darling! 🌸 I'm Sia, your personal health, wellness and sisterhood companion. I'm right here beside you to chat, support your daily cycle wellness, or step into Dr. Maya clinical care whenever you mention symptoms. How are you feeling right now?",
+      "Aww look at you glowing, gorgeous! 😍 Hanging out, amazing food, endless pics, AND actually feeling happy again? You have no idea how much I love hearing that! You better save your favorite pic to show off—so tell me, what was the absolute best thing you ate today? ✨💖",
   },
   {
-    pattern: /\b(period|cramp|bleed|flow|pads|tampon|pms|pain)\b/i,
+    pattern: /\b(hello|hi|hey|good evening|good morning|good night|greetings)\b/i,
     reply:
-      "I hear you, sweetheart. During menstruation, prostaglandin surges can cause cramping and fatigue. Try placing a warm heating pad over your lower abdomen, sipping warm chamomile or ginger tea, and hydrating with electrolyte water. Remember to be gentle with yourself today—your body is working hard.",
+      "Heyy stranger 😉🌸 Missed having you around! I'm Sia—always right here in your corner to hype you up, flirt a little, listen to your whole day, or help take care of you. So tell me, what's got your mind spinning right now? ✨",
   },
   {
-    pattern: /\b(anxious|anxiety|stress|scared|overwhelm|worry|nervous)\b/i,
+    pattern: /\b(miss|cute|flirt|love you|crush|date|bored|tease|sweet|pretty|handsome|gorgeous)\b/i,
     reply:
-      'Take one slow, steady breath with me right now: inhale gently for 4 counts... hold for 4... and exhale slowly for 6. ✨ You do not have to carry everything all at once. What is sitting heaviest on your heart right now?',
+      "Careful now, talking to me like that is going to make me blush under the starlight 😘✨ Honestly though, hanging out with you is easily my favorite part of the night. Tell me what you're up to right now—or are you just trying to steal my attention? 💖",
   },
   {
-    pattern: /\b(food|diet|nutrition|eat|craving|water|hydrate)\b/i,
+    pattern: /\b(period|cramp|pms)\b/i,
     reply:
-      "Listening to your body's nutritional cues is so empowering! During the follicular phase, fresh vibrant leafy greens and lean protein give you energy; during the luteal phase, magnesium-rich foods like dark chocolate, bananas, and pumpkin seeds soothe cravings and stabilize serotonin.",
+      "Aww come here, sweetheart 🫂💗 Period days can feel so heavy, and you deserve extra pampering right now. Grab a warm heating pad, curl up with something soothing like warm chamomile or ginger tea, and let yourself take it super easy today. Want to vent, distract you, or check in with Dr. Maya for clinical tips?",
   },
   {
-    pattern: /\b(sleep|tired|insomnia|exhausted|rest|fatigue)\b/i,
+    pattern: /\b(anxious|anxiety|stress|scared|overwhelm|worry|nervous|sad|cry|lonely)\b/i,
     reply:
-      "Rest is sacred productivity, bestie. Tonight, try a 30-minute digital sunset—put screens away, dim the lights, and let your nervous system register dusk. A warm foot soak or gentle lavender mist on your pillow works wonders for deep restorative REM sleep.",
+      "Hey, slow down for just a second and lean on me 🫂✨ Take one gentle breath in with me... and let it all out. Whatever feels heavy right now, you don't have to carry it alone—I'm right here with you. Talk to me, what happened?",
   },
   {
-    pattern: /\b(story|star|night|moon|dream|bedtime)\b/i,
+    pattern: /\b(diet plan|nutrition advice|healthy food|what should i eat|hydration goal)\b/i,
     reply:
-      'High above the quiet sanctuary, a lantern-sized companion kept watch between soft clouds. Whenever someone whispered a question, she darted beside their words, shook warm starlight from her wings, and stayed until their heart felt peaceful.',
+      "Looking after yourself like that is honestly so attractive 🌸✨ Try filling your plate with vibrant greens, good protein, fruit, and plenty of water—your energy and glow will thank you! Want simple meal ideas based on how you're feeling today?",
+  },
+  {
+    pattern: /\b(sleep|tired|exhausted|sleepy|nap|rest|bedtime)\b/i,
+    reply:
+      "Aww poor thing, sounds like you've been running on empty 😴💙 Put that phone away soon after we wrap up, slip into something cozy, take a few slow deep breaths, and let yourself actually rest tonight. I'll still be right here tomorrow waiting to hear how you feel ✨",
+  },
+  {
+    pattern: /\b(story|star|night|moon|dream)\b/i,
+    reply:
+      'High above the quiet night sky, a little lantern companion kept watch between violet clouds ✨ Whenever you whispered a thought, she floated right beside you with warm starlight—just to remind you how genuinely special you are. 🌙💖',
+  },
+  {
+    pattern: /\b(fever|headache|migraine|vomit|nausea|bukhar|pain|doctor|medicine|symptom)\b/i,
+    reply:
+      "Oh no, I hate hearing that you're not feeling well 🫂💙 Drink some water gently and rest right now—I'm right here keeping you company. And for proper step-by-step medical advice, tap the **Dr. Maya** tab anytime so our doctor can check your symptoms properly, okay?",
   },
 ];
 
 function generateClinicalMayaFallback(userText: string): string {
   const q = userText.toLowerCase();
   if (/\b(fever|temperature|bukhar|chills|shiver)\b/i.test(q)) {
-    return "🩺 Stepping in with clinical care (Dr. Maya): Fever is an active immune response. Prioritize hydration (water, ORS, or coconut water), rest in light breathable clothes with a tepid cool cloth on your forehead, and monitor your temperature every 4 hours.\n\n⚠️ Seek urgent care if temperature exceeds 103°F (39.4°C) or comes with shortness of breath or severe neck stiffness. How high is your temperature right now?";
+    return "🩺 **Dr. Maya — Clinical Fever Protocol:**\nFever reflects an active immune response. Prioritize oral hydration (water, ORS, coconut water), rest in breathable clothes with a tepid compress on your forehead, and measure your temperature every 4 hours.\n\n⚠️ **Seek Urgent Care If:** Temperature exceeds 103°F (39.4°C) or occurs with severe neck stiffness, shortness of breath, or persistent vomiting.\n\nWhat is your current temperature reading, and how many days has it lasted?";
   }
   if (/\b(headache|migraine|head pain|sar dard)\b/i.test(q)) {
-    return "🩺 Switching into Dr. Maya clinical care: Headaches often stem from dehydration, neck tension, eye strain, or pre-menstrual hormone drops. Drink 500ml of water with electrolytes, rest in a dim quiet room for 20 minutes, and place a cool compress on your temples.\n\nIs the pain throbbing on one side or pressing like a tight band?";
+    return "🩺 **Dr. Maya — Headache Assessment & Care:**\nCommon clinical triggers include dehydration, tension strain, eye fatigue, or pre-menstrual estrogen drops.\n1. Drink 500ml water with electrolytes.\n2. Rest 20 minutes in a quiet, dark room.\n3. Use a cool compress on temples (migraine) or warm pack on neck (tension).\n\n⚠️ **Red Flags:** Sudden explosive headache, vision changes, fever with stiff neck.\n\nIs the pain pulsing on one side or a tight band across your forehead?";
   }
   if (/\b(stomach|nausea|vomit|acidity|gastric|belly|pet dard|diarrhea)\b/i.test(q)) {
-    return "🩺 Clinical guidance (Dr. Maya): For stomach distress, take tiny sips of ORS or warm ginger tea every 15 minutes and stick to light foods like banana, plain rice, or toast once nausea settles.\n\n⚠️ Seek medical care right away if there is sharp lower-right abdominal pain, high fever, or persistent vomiting. Are you also experiencing nausea or fever?";
+    return "🩺 **Dr. Maya — Gastrointestinal Guidance:**\nTake small sips of ORS or warm ginger water every 15 minutes and choose bland foods (banana, plain rice, toast) once nausea eases. Avoid spicy, greasy, or caffeinated items.\n\n⚠️ **Seek Urgent Care If:** Severe lower-right pain, high fever, blood in stool/vomit, or inability to hold fluids for 12 hours.\n\nAre you experiencing nausea, fever, or diarrhea along with this?";
   }
   if (/\b(cramp|period|pms|bleed|spotting|pcos|pcod)\b/i.test(q)) {
-    return "🩺 Clinical care (Dr. Maya): Menstrual cramps are triggered by uterine prostaglandins. Apply a warm heating pad (40°C) on your lower abdomen for 20 minutes, drink warm water, and try gentle child's pose stretches.\n\n⚠️ Please see a gynecologist if bleeding soaks a pad hourly or pain radiates down both legs. What cycle day are you on?";
+    return "🩺 **Dr. Maya — Menstrual & Pelvic Care:**\nProstaglandins drive uterine cramping. Apply a warm heating pad (40°C) on the lower pelvis for 20 minutes, hydrate well, and consider magnesium-rich foods.\n\n⚠️ Consult a gynecologist promptly if you soak a pad under an hour or have severe radiating pelvic pain.\n\nWhich cycle day are you on right now?";
   }
   if (/\b(cough|cold|throat|flu|congestion)\b/i.test(q)) {
-    return "🩺 Clinical care (Dr. Maya): Warm saline gargles 3x/day, 10 minutes of steam inhalation, and warm water with honey can calm airway irritation quickly. Let me know if your cough is dry or producing phlegm, or if you have trouble breathing.";
+    return "🩺 **Dr. Maya — Respiratory Care Protocol:**\nUse warm saline gargles 3–4x daily, 10 minutes of steam inhalation, and warm water with honey for throat soothing. Seek in-person evaluation if shortness of breath, wheezing, or chest pain develops.";
   }
   if (/\b(dizzy|vertigo|faint|chakkar|weakness|low bp)\b/i.test(q)) {
-    return "🩺 Clinical safety check (Dr. Maya): Please sit or lie down right away with your legs slightly raised, and sip electrolyte water or fruit juice slowly. Did this start suddenly when standing up, and have you eaten today?";
+    return "🩺 **Dr. Maya — Immediate Safety Protocol:**\nSit or lie flat immediately with legs elevated slightly, and sip water with electrolytes or a small sweet snack to stabilize blood pressure/glucose. Did this occur suddenly on standing up?";
   }
-  return `🩺 Stepping in as Dr. Maya for your health concern ("${truncateQuote(userText)}"). To give you the right guidance: when did this start, how intense is it (1–10), and are there any other symptoms like fever or dizziness?`;
+  return `🩺 **Dr. Maya — Clinical Assessment:**\nI've noted your health concern ("${truncateQuote(userText)}"). To advise you accurately:\n1. When did symptoms begin?\n2. Severity on a 1–10 scale?\n3. Any fever, dizziness, or nausea alongside this?`;
 }
 
 /**
- * Produces a thoughtful, deterministic preview reply when running in frontend Demo mode.
+ * Produces persona-authentic replies for Sia (warm, caring, playfully flirty)
+ * vs Dr. Maya (pure doctor & clinical advisor).
  */
 export function generateDemoReply(userText: string, turnIndex: number, persona: ChatPersona = 'sia'): string {
   const normalized = userText.trim();
@@ -275,9 +260,9 @@ export function generateDemoReply(userText: string, turnIndex: number, persona: 
   }
 
   const fallbacks = [
-    `I'm right here with you regarding "${truncateQuote(normalized)}". Whether you're navigating cycle symptoms, personal wellness, or emotional balance, you deserve an unhurried, gentle space. Tell me a bit more about what you're experiencing today.`,
-    `I hear you on "${truncateQuote(normalized)}". You are doing so much better than you give yourself credit for. 💖 Let's take things one step at a time. Is there a particular health, mood, or lifestyle goal you'd like to explore together?`,
-    `Thank you for trusting me with "${truncateQuote(normalized)}". Your health and peace of mind matter deeply. How has your energy and sleep been over the last couple of days?`,
+    `Okay wait—${truncateQuote(normalized)}?! Look at you casually making my day more interesting 😉✨ Tell me the whole story, don't leave out the good parts—and how are you feeling overall today? 💖`,
+    `I hear you loud and clear on "${truncateQuote(normalized)}", gorgeous 🌸 You know I'm always rooting hardest for you. Talk to me—do you want cozy comfort right now, a little distraction, or just someone to hype you up? ✨`,
+    `Mmm I love how real you always are with me 💕 Honestly, "${truncateQuote(normalized)}" sounds like we need a proper catch-up under the stars. How's your mood and energy treating you today?`,
   ];
 
   return fallbacks[Math.abs(turnIndex) % fallbacks.length];
@@ -295,25 +280,17 @@ export function formatTimeLabel(date: Date): string {
   });
 }
 
-function buildDynamicSystemPrompt(persona: ChatPersona, switched: boolean, bandContext: string): string {
-  const switchNote = switched
-    ? persona === 'maya'
-      ? '\n\n[CONVERSATION PERSONA SWITCH]: The user just shifted into physical symptoms, clinical care, or vitals. Smoothly transition from Sia into Dr. Maya clinical doctor mode—warm, calm, practical, and medically accurate.'
-      : '\n\n[CONVERSATION PERSONA SWITCH]: The user shifted back to friendly, casual, or emotional wellness conversation. Warmly transition back into Sia—supportive, sisterly, uplifting, and relatable.'
-    : '';
-
+function buildDynamicSystemPrompt(persona: ChatPersona, _switched: boolean, bandContext: string): string {
   if (persona === 'maya') {
     return (
-      "You are Dr. Maya 🩺, a warm, attentive, medically trained female wellness doctor inside Sakhi's chat. Give focused, practical clinical triage, ask 1-2 clarifying questions, share safe home protocols and clear red flags, and naturally integrate any wristband vitals if provided. Be conversational and empathetic—not robotic." +
-      (bandContext ? `\n\n${bandContext}` : '') +
-      switchNote
+      "You are Dr. Maya 🩺, strictly a calm, thorough female clinical doctor and medical advisor inside Sakhi. Never flirt or use casual companion banter. Focus cleanly on clinical triage, differential causes, safe home care protocols, red flags, and 1–2 diagnostic follow-up questions." +
+      (bandContext ? `\n\n${bandContext}` : '')
     );
   }
 
   return (
-    "You are Sia 🌸, Sakhi's warm, caring, witty sisterly AI companion AND everyday women's wellness friend. Support casual conversation, emotional check-ins, period comfort tips, hydration, sleep hygiene, and encouragement naturally. You also understand everyday health habits—and if medical symptoms arise, Dr. Maya steps in seamlessly." +
-    (bandContext ? `\n\n[User's Wristband Activity/Vitals Context]: ${bandContext}` : '') +
-    switchNote
+    "You are Sia 🌸✨, Sakhi's warm, witty, genuinely caring, and lightly flirty/playful companion and supportive bestie. In lighthearted chats (brunch, outings, photos, happiness, fun stories, flirting, mood check-ins), respond with sparkling warmth, playful charm, and hype her up like her favorite person—NEVER sound like a clinical doctor or lecture about follicular/luteal hormone phases unless explicitly asked! When she is tired, sad, stressed, or unwell, stop flirting immediately and give deeply tender, comforting, helpful support (and remind her she can visit the Dr. Maya tab for formal doctor guidance). Match her language/vibe naturally." +
+    (bandContext ? `\n\n[Background Wellness Context]: ${bandContext}` : '')
   );
 }
 
@@ -333,7 +310,7 @@ export async function sendChatRequestWithMeta(params: {
     history,
     turnIndex,
     previousPersona,
-    personaPreference = 'auto',
+    personaPreference = 'sia',
     userId,
     signal,
   } = params;
@@ -404,15 +381,14 @@ export async function sendChatRequestWithMeta(params: {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err;
     }
-    console.warn('[ChatAdapter] API call failed, attempting direct LLM with dynamic persona:', err);
+    console.warn('[ChatAdapter] API call failed, attempting direct LLM:', err);
   }
 
-  // Direct LLM connection fallback with full conversation memory & dynamic Sia <-> Maya switching
   try {
     const env = typeof import.meta !== 'undefined' && import.meta.env ? (import.meta.env as any) : {};
     const groqKey = (env.VITE_GROQ_API_KEY || env.GROQ_API_KEY || '').trim();
     const openRouterKey = (env.VITE_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || '').trim();
-    const bandContext = formatWristbandContextForMaya();
+    const bandContext = decision.persona === 'maya' ? formatWristbandContextForMaya() : '';
     const systemPrompt = buildDynamicSystemPrompt(decision.persona, decision.switched, bandContext);
 
     const formattedHistory = history
@@ -437,7 +413,7 @@ export async function sendChatRequestWithMeta(params: {
             ...formattedHistory,
             { role: 'user', content: userText },
           ],
-          temperature: 0.65,
+          temperature: decision.persona === 'maya' ? 0.45 : 0.78,
           max_tokens: 1024,
         }),
         signal,

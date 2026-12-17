@@ -30,6 +30,12 @@ test('resolveWristbandApiBase and buildWristbandEndpoints normalize base URLs cl
   assert.equal(endpoints.sos, 'https://api.sakhi.example.com/api/wristband/sos');
   assert.equal(endpoints.ping, 'https://api.sakhi.example.com/api/wristband/ping');
   assert.equal(endpoints.authHeader, 'X-Sakhi-Band-Key');
+
+  const overridden = buildWristbandEndpoints('https://api.sakhi.example.com', {
+    telemetry: 'https://custom-band.example.com/push',
+  });
+  assert.equal(overridden.telemetry, 'https://custom-band.example.com/push');
+  assert.equal(overridden.sos, 'https://api.sakhi.example.com/api/wristband/sos');
 });
 
 test('evaluateBandTelemetry detects normal, elevated, and critical SOS conditions', () => {

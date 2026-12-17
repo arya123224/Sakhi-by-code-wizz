@@ -15,6 +15,7 @@ import {
   Moon,
   Radio,
   RefreshCw,
+  Save,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -35,9 +36,11 @@ import {
   loadWristbandHistory,
   provisionWristbandSlot,
   pushWristbandTelemetry,
+  saveEditableWristbandConfig,
   savePendingBandSos,
   saveWristbandHistory,
   saveWristbandSlot,
+  type CustomWristbandEndpointOverrides,
   type WristbandSlotConfig,
   type WristbandTelemetryPoint,
 } from '../../utils/wristbandAdapter';
@@ -60,6 +63,10 @@ export const WristbandTab: React.FC<WristbandTabProps> = ({ user, onNavigateTab 
   const [deviceName, setDeviceName] = useState(() => loadSavedWristbandSlot()?.deviceName || 'Sakhi Pulse Band v1');
   const [deviceId, setDeviceId] = useState(() => loadSavedWristbandSlot()?.deviceId || '');
   const [apiBaseUrl, setApiBaseUrl] = useState(() => loadSavedWristbandSlot()?.apiBaseUrl || '');
+  const [editableApiKey, setEditableApiKey] = useState(() => loadSavedWristbandSlot()?.apiKey || '');
+  const [customEndpoints, setCustomEndpoints] = useState<CustomWristbandEndpointOverrides>(
+    () => loadSavedWristbandSlot()?.customEndpoints || {}
+  );
 
   const [autoSosEnabled, setAutoSosEnabled] = useState(() => loadSavedWristbandSlot()?.autoSosEnabled ?? true);
   const [hrHighThreshold, setHrHighThreshold] = useState(() => loadSavedWristbandSlot()?.hrHighThreshold ?? 145);
@@ -86,14 +93,20 @@ export const WristbandTab: React.FC<WristbandTabProps> = ({ user, onNavigateTab 
   const [bleDeviceName, setBleDeviceName] = useState<string | null>(null);
   const bleDeviceRef = useRef<any>(null);
 
-  const endpoints = useMemo(() => buildWristbandEndpoints(slot?.apiBaseUrl ?? apiBaseUrl), [slot?.apiBaseUrl, apiBaseUrl]);
+  const endpoints = useMemo(
+    () => buildWristbandEndpoints(slot?.apiBaseUrl ?? apiBaseUrl, customEndpoints),
+    [slot?.apiBaseUrl, apiBaseUrl, customEndpoints]
+  );
   const latest = history[0] || null;
 
   useEffect(() => {
     const syncLocal = () => {
-      setSlot(loadSavedWristbandSlot());
+      const next = loadSavedWristbandSlot();
+      setSlot(next);
       setHistory(loadWristbandHistory());
       setPendingSos(loadPendingBandSos());
+      setEditableApiKey(next?.apiKey || '');
+      setCustomEndpoints(next?.customEndpoints || {});
     };
     window.addEventListener('sakhi-wristband-update', syncLocal);
     window.addEventListener('sakhi-wristband-sos', syncLocal);
@@ -166,6 +179,7 @@ export const WristbandTab: React.FC<WristbandTabProps> = ({ user, onNavigateTab 
         tempHighThreshold,
       });
       setSlot(created);
+      setEditableApiKey(created.apiKey);
       setShowKey(true);
       showToast(
         created.syncMode === 'backend-synced'
@@ -175,6 +189,24 @@ export const WristbandTab: React.FC<WristbandTabProps> = ({ user, onNavigateTab 
     } finally {
       setProvisioning(false);
     }
+  };
+
+  const handleSaveEditableApiKeyAndEndpoints = () => {
+    const trimmedKey = editableApiKey.trim();
+    if (!trimmedKey) {
+      showToast('Enter or paste a Wristband API key to save.');
+      return;
+    }
+    const updated = saveEditableWristbandConfig({
+      ownerKey,
+      deviceName,
+      deviceId,
+      apiBaseUrl,
+      apiKey: trimmedKey,
+      customEndpoints,
+    });
+    setSlot(updated);
+    showToast('Custom API Key & endpoint slots saved!');
   };
 
   const handleSaveRules = async () => {
@@ -363,18 +395,13 @@ export const WristbandTab: React.FC<WristbandTabProps> = ({ user, onNavigateTab 
     }
   };
 
-  const maskedKey = slot?.apiKey
-    ? showKey
-      ? slot.apiKey
-      : `${slot.apiKey.slice(0, 14)}••••••••••••••••••••••••${slot.apiKey.slice(-6)}`
-    : '';
-
+  const snippetKey = editableApiKey.trim() || slot?.apiKey || 'YOUR_SAKHI_BAND_KEY';
   const activeSnippet =
     codeTab === 'esp32'
-      ? buildEsp32Snippet(endpoints, slot?.apiKey || 'YOUR_SAKHI_BAND_KEY')
+      ? buildEsp32Snippet(endpoints, snippetKey)
       : codeTab === 'curl'
-        ? buildCurlSnippet(endpoints, slot?.apiKey || 'YOUR_SAKHI_BAND_KEY')
-        : buildPythonSnippet(endpoints, slot?.apiKey || 'YOUR_SAKHI_BAND_KEY');
+        ? buildCurlSnippet(endpoints, snippetKey)
+        : buildPythonSnippet(endpoints, snippetKey);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-8">
@@ -608,40 +635,47 @@ export const WristbandTab: React.FC<WristbandTabProps> = ({ user, onNavigateTab 
             </p>
           </div>
 
-          {slot ? (
-            <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider text-pink-300 font-bold">
-                  Active Wristband API Key
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowKey((prev) => !prev)}
-                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors cursor-pointer"
-                    title={showKey ? 'Hide key' : 'Reveal key'}
-                  >
-                    {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('apikey', slot.apiKey)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    {copiedId === 'apikey' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedId === 'apikey' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-              </div>
-              <div className="font-mono text-xs sm:text-sm break-all text-emerald-300 bg-black/30 rounded-xl p-2.5 border border-white/10">
-                {maskedKey}
+          <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs uppercase tracking-wider text-pink-300 font-bold">
+                Wristband API Key (Paste or Edit)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowKey((prev) => !prev)}
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors cursor-pointer"
+                  title={showKey ? 'Hide key' : 'Reveal key'}
+                >
+                  {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+                <button
+                  type="button"
+                  disabled={!editableApiKey.trim()}
+                  onClick={() => handleCopy('apikey', editableApiKey.trim())}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {copiedId === 'apikey' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedId === 'apikey' ? 'Copied' : 'Copy'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveEditableApiKeyAndEndpoints}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Save</span>
+                </button>
               </div>
             </div>
-          ) : (
-            <div className="rounded-2xl bg-purple-50 border border-purple-200 p-4 text-sm text-purple-900">
-              Click <strong>Provision Wristband API Slot</strong> to generate a dedicated key and URLs for your band firmware.
-            </div>
-          )}
+            <input
+              type={showKey ? 'text' : 'password'}
+              value={editableApiKey}
+              onChange={(e) => setEditableApiKey(e.target.value)}
+              placeholder="Paste or type your API key (e.g. sk_band_...)"
+              className="w-full font-mono text-xs sm:text-sm text-emerald-300 bg-black/35 rounded-xl px-3 py-2.5 border border-white/15 focus:border-pink-400 focus:outline-none placeholder:text-slate-500"
+            />
+          </div>
 
           <div className="flex flex-wrap gap-3">
             <button
@@ -675,17 +709,19 @@ export const WristbandTab: React.FC<WristbandTabProps> = ({ user, onNavigateTab 
           </div>
 
           <div className="space-y-2.5">
-            {[
-              { id: 'ep-tel', method: 'POST', label: 'Telemetry Stream Slot', url: endpoints.telemetry },
-              { id: 'ep-sos', method: 'POST', label: 'Hardware SOS Panic Trigger', url: endpoints.sos },
-              { id: 'ep-ping', method: 'GET', label: 'Firmware Handshake / Ping', url: endpoints.ping },
-              { id: 'ep-latest', method: 'GET', label: 'Latest Band Vitals Read', url: endpoints.latest },
-            ].map((ep) => (
+            {(
+              [
+                { id: 'ep-tel', field: 'telemetry', method: 'POST', label: 'Telemetry Stream Slot', url: endpoints.telemetry },
+                { id: 'ep-sos', field: 'sos', method: 'POST', label: 'Hardware SOS Panic Trigger', url: endpoints.sos },
+                { id: 'ep-ping', field: 'ping', method: 'GET', label: 'Firmware Handshake / Ping', url: endpoints.ping },
+                { id: 'ep-latest', field: 'latest', method: 'GET', label: 'Latest Band Vitals Read', url: endpoints.latest },
+              ] as const
+            ).map((ep) => (
               <div
                 key={ep.id}
                 className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-2">
                     <span
                       className={`text-[10px] font-extrabold px-2 py-0.5 rounded ${
@@ -696,11 +732,21 @@ export const WristbandTab: React.FC<WristbandTabProps> = ({ user, onNavigateTab 
                     </span>
                     <span className="text-xs font-bold text-slate-700">{ep.label}</span>
                   </div>
-                  <p className="text-xs font-mono text-slate-600 truncate mt-0.5">{ep.url}</p>
+                  <input
+                    type="url"
+                    value={customEndpoints[ep.field] ?? ep.url}
+                    onChange={(e) =>
+                      setCustomEndpoints((prev) => ({
+                        ...prev,
+                        [ep.field]: e.target.value,
+                      }))
+                    }
+                    className="w-full text-xs font-mono text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:border-purple-400 focus:outline-none"
+                  />
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleCopy(ep.id, ep.url)}
+                  onClick={() => handleCopy(ep.id, customEndpoints[ep.field] ?? ep.url)}
                   className="p-2 rounded-lg hover:bg-slate-200 text-slate-700 shrink-0 cursor-pointer"
                   title="Copy URL"
                 >
@@ -708,6 +754,26 @@ export const WristbandTab: React.FC<WristbandTabProps> = ({ user, onNavigateTab 
                 </button>
               </div>
             ))}
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleSaveEditableApiKeyAndEndpoints}
+                className="flex-1 py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Save Custom Endpoint URLs
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomEndpoints({});
+                  if (slot) saveWristbandSlot({ ...slot, customEndpoints: undefined });
+                  showToast('Endpoint URLs reset to defaults.');
+                }}
+                className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
           </div>
 
           <div className="border-t border-slate-200 pt-4 space-y-3">

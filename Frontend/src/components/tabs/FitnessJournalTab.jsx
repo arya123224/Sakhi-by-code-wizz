@@ -1,20 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity, TrendingUp, Flame, Target, Award, Plus, Check,
-  Watch, KeyRound, Copy, Eye, EyeOff, RefreshCw, Footprints, Heart, ExternalLink
+  Watch, KeyRound, Copy, Eye, EyeOff, RefreshCw, Footprints, Heart, ExternalLink, Save, Trash2, Link2
 } from 'lucide-react';
 import { getActiveSession } from '../../utils/authLogic';
 import {
   buildWristbandEndpoints,
+  loadCustomApis,
   loadSavedWristbandSlot,
   loadWristbandHistory,
   provisionWristbandSlot,
   pushWristbandTelemetry,
+  saveCustomApis,
+  saveEditableWristbandConfig,
+  saveWristbandSlot,
 } from '../../utils/wristbandAdapter';
 
 export const FitnessJournalTab = ({ onOpenWristband }) => {
-  const [bandSlot, setBandSlot] = useState(() => loadSavedWristbandSlot());
+  const initialSlot = loadSavedWristbandSlot();
+  const initialEndpoints = buildWristbandEndpoints(initialSlot?.apiBaseUrl, initialSlot?.customEndpoints);
+
+  const [bandSlot, setBandSlot] = useState(() => initialSlot);
   const [bandLatest, setBandLatest] = useState(() => loadWristbandHistory()[0] || null);
+  const [customApis, setCustomApis] = useState(() => loadCustomApis());
+
+  const [editableApiKey, setEditableApiKey] = useState(() => initialSlot?.apiKey || '');
+  const [editableApiUrl, setEditableApiUrl] = useState(() => initialSlot?.customEndpoints?.telemetry || initialEndpoints.telemetry);
+  const [showAddApiForm, setShowAddApiForm] = useState(false);
+  const [newApiForm, setNewApiForm] = useState({ label: '', endpointUrl: '', apiKey: '' });
+
   const [showBandKey, setShowBandKey] = useState(false);
   const [copiedField, setCopiedField] = useState(null);
   const [provisioningBand, setProvisioningBand] = useState(false);
@@ -23,14 +37,24 @@ export const FitnessJournalTab = ({ onOpenWristband }) => {
 
   useEffect(() => {
     const sync = () => {
-      setBandSlot(loadSavedWristbandSlot());
+      const next = loadSavedWristbandSlot();
+      const nextEp = buildWristbandEndpoints(next?.apiBaseUrl, next?.customEndpoints);
+      setBandSlot(next);
       setBandLatest(loadWristbandHistory()[0] || null);
+      setCustomApis(loadCustomApis());
+      setEditableApiKey(next?.apiKey || '');
+      setEditableApiUrl(next?.customEndpoints?.telemetry || nextEp.telemetry);
     };
     window.addEventListener('sakhi-wristband-update', sync);
     return () => window.removeEventListener('sakhi-wristband-update', sync);
   }, []);
 
-  const bandEndpoints = buildWristbandEndpoints(bandSlot?.apiBaseUrl);
+  const bandEndpoints = buildWristbandEndpoints(bandSlot?.apiBaseUrl, bandSlot?.customEndpoints);
+
+  const notifyBand = (msg) => {
+    setBandToast(msg);
+    setTimeout(() => setBandToast((prev) => (prev === msg ? '' : prev)), 3500);
+  };
 
   const handleCopyBand = async (field, value) => {
     try {
@@ -49,12 +73,85 @@ export const FitnessJournalTab = ({ onOpenWristband }) => {
         deviceName: bandSlot?.deviceName || 'Sakhi Fitness Wristband',
       });
       setBandSlot(created);
+      setEditableApiKey(created.apiKey);
+      setEditableApiUrl(buildWristbandEndpoints(created.apiBaseUrl, created.customEndpoints).telemetry);
       setShowBandKey(true);
-      setBandToast('Wristband API key generated and ready to use!');
-      setTimeout(() => setBandToast(''), 3500);
+      notifyBand('New Wristband API key generated!');
     } finally {
       setProvisioningBand(false);
     }
+  };
+
+  const handleSaveManualBandConfig = () => {
+    const trimmedKey = editableApiKey.trim();
+    const trimmedUrl = editableApiUrl.trim();
+    if (!trimmedKey) {
+      notifyBand('Enter or paste an API key before saving.');
+      return;
+    }
+    const user = getActiveSession();
+    const updated = saveEditableWristbandConfig({
+      ownerKey: user?.id || user?.email || 'sakhi-member',
+      apiKey: trimmedKey,
+      customEndpoints: {
+        ...(bandSlot?.customEndpoints || {}),
+        telemetry: trimmedUrl || undefined,
+      },
+    });
+    setBandSlot(updated);
+    notifyBand('API Key & Endpoint saved successfully!');
+  };
+
+  const handleRemoveActiveBandApi = () => {
+    saveWristbandSlot(null);
+    setBandSlot(null);
+    setEditableApiKey('');
+    setEditableApiUrl(buildWristbandEndpoints('').telemetry);
+    notifyBand('Active Wristband API key removed.');
+  };
+
+  const handleAddCustomApi = () => {
+    if (!newApiForm.label.trim() || !newApiForm.endpointUrl.trim()) {
+      notifyBand('Enter both an API name and endpoint URL.');
+      return;
+    }
+    const entry = {
+      id: `api_${Date.now()}`,
+      label: newApiForm.label.trim(),
+      endpointUrl: newApiForm.endpointUrl.trim(),
+      apiKey: newApiForm.apiKey.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    const next = [entry, ...customApis];
+    saveCustomApis(next);
+    setCustomApis(next);
+    setNewApiForm({ label: '', endpointUrl: '', apiKey: '' });
+    setShowAddApiForm(false);
+    notifyBand(`Added custom API "${entry.label}"!`);
+  };
+
+  const handleActivateCustomApi = (item) => {
+    const user = getActiveSession();
+    const updated = saveEditableWristbandConfig({
+      ownerKey: user?.id || user?.email || 'sakhi-member',
+      deviceName: item.label,
+      apiKey: item.apiKey || editableApiKey || `sk_band_custom_${Date.now()}`,
+      customEndpoints: {
+        ...(bandSlot?.customEndpoints || {}),
+        telemetry: item.endpointUrl,
+      },
+    });
+    setBandSlot(updated);
+    setEditableApiKey(updated.apiKey);
+    setEditableApiUrl(item.endpointUrl);
+    notifyBand(`Switched active API to "${item.label}"!`);
+  };
+
+  const handleDeleteCustomApi = (id) => {
+    const next = customApis.filter((c) => c.id !== id);
+    saveCustomApis(next);
+    setCustomApis(next);
+    notifyBand('Custom API removed.');
   };
 
   const handleSyncBandSteps = async () => {
@@ -69,8 +166,7 @@ export const FitnessJournalTab = ({ onOpenWristband }) => {
         battery: bandLatest?.battery || 88,
       });
       setBandLatest(res.reading);
-      setBandToast(`Synced ${res.reading.steps?.toLocaleString() || '--'} steps & ${res.reading.heartRate || '--'} bpm from band!`);
-      setTimeout(() => setBandToast(''), 3500);
+      notifyBand(`Synced ${res.reading.steps?.toLocaleString() || '--'} steps & ${res.reading.heartRate || '--'} bpm from band!`);
     } finally {
       setSyncingBand(false);
     }
@@ -208,96 +304,221 @@ export const FitnessJournalTab = ({ onOpenWristband }) => {
           </div>
         )}
 
-        {bandSlot ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-pink-300 flex items-center gap-1.5">
-                  <KeyRound className="w-3.5 h-3.5" />
-                  Wristband API Key (Header: X-Sakhi-Band-Key)
-                </span>
-                <div className="flex items-center gap-1.5">
+        {/* Editable API Key & Endpoint Box (Add / Paste / Save / Remove anytime) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-pink-300 flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5" />
+                Wristband API Key (Paste or Edit)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowBandKey((prev) => !prev)}
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+                  title={showBandKey ? 'Hide key' : 'Show key'}
+                >
+                  {showBandKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  disabled={!editableApiKey.trim()}
+                  onClick={() => handleCopyBand('key', editableApiKey.trim())}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {copiedField === 'key' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedField === 'key' ? 'Copied' : 'Copy'}</span>
+                </button>
+                {bandSlot && (
                   <button
                     type="button"
-                    onClick={() => setShowBandKey((prev) => !prev)}
-                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
-                    title={showBandKey ? 'Hide key' : 'Show key'}
+                    onClick={handleRemoveActiveBandApi}
+                    className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 cursor-pointer"
+                    title="Remove API key"
                   >
-                    {showBandKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyBand('key', bandSlot.apiKey)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-600 hover:bg-pink-500 text-xs font-bold cursor-pointer"
-                  >
-                    {copiedField === 'key' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedField === 'key' ? 'Copied' : 'Copy Key'}</span>
-                  </button>
-                </div>
-              </div>
-              <div className="font-mono text-xs text-emerald-300 break-all bg-black/30 rounded-xl px-3 py-2 border border-white/10">
-                {showBandKey
-                  ? bandSlot.apiKey
-                  : `${bandSlot.apiKey.slice(0, 14)}••••••••••••••••••••${bandSlot.apiKey.slice(-6)}`}
+                )}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-purple-50/70 border border-purple-200 p-4 flex flex-col justify-between gap-3">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-purple-800">
-                    POST Telemetry Endpoint
-                  </span>
+            <input
+              type={showBandKey ? 'text' : 'password'}
+              value={editableApiKey}
+              onChange={(e) => setEditableApiKey(e.target.value)}
+              placeholder="Paste or type your API key (e.g. sk_band_...)"
+              className="w-full font-mono text-xs text-emerald-300 bg-black/40 rounded-xl px-3 py-2.5 border border-white/15 focus:border-pink-400 focus:outline-none placeholder:text-slate-500"
+            />
+
+            <div className="flex flex-wrap gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={handleSaveManualBandConfig}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Key & URL</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleProvisionBandKey}
+                disabled={provisioningBand}
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${provisioningBand ? 'animate-spin' : ''}`} />
+                <span>{bandSlot ? 'Generate New' : 'Auto Generate'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-purple-50/70 border border-purple-200 p-4 flex flex-col justify-between gap-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-purple-800 flex items-center gap-1">
+                  <Link2 className="w-3.5 h-3.5" />
+                  API Endpoint URL (Paste or Edit)
+                </span>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => handleCopyBand('url', bandEndpoints.telemetry)}
+                    onClick={() => handleCopyBand('url', editableApiUrl || bandEndpoints.telemetry)}
                     className="inline-flex items-center gap-1 text-xs font-bold text-purple-700 hover:text-purple-900 cursor-pointer"
                   >
                     {copiedField === 'url' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedField === 'url' ? 'Copied URL' : 'Copy URL'}</span>
+                    <span>{copiedField === 'url' ? 'Copied' : 'Copy URL'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditableApiUrl('')}
+                    className="text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer"
+                    title="Clear URL"
+                  >
+                    Clear
                   </button>
                 </div>
-                <p className="mt-1 font-mono text-xs text-slate-700 break-all bg-white/80 rounded-lg px-2.5 py-1.5 border border-purple-200/70">
-                  {bandEndpoints.telemetry}
-                </p>
               </div>
+              <input
+                type="url"
+                value={editableApiUrl}
+                onChange={(e) => setEditableApiUrl(e.target.value)}
+                placeholder="https://your-api.com/api/wristband/telemetry"
+                className="w-full font-mono text-xs text-slate-800 bg-white rounded-xl px-3 py-2.5 border border-purple-200 focus:border-purple-500 focus:outline-none"
+              />
+            </div>
 
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleSyncBandSteps}
-                  disabled={syncingBand}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${syncingBand ? 'animate-spin' : ''}`} />
-                  <span>Test Band Sync</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleProvisionBandKey}
-                  disabled={provisioningBand}
-                  className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-bold cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${provisioningBand ? 'animate-spin' : ''}`} />
-                  <span>Rotate Key</span>
-                </button>
-              </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleSyncBandSteps}
+                disabled={!bandSlot || syncingBand}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingBand ? 'animate-spin' : ''}`} />
+                <span>Test Band Sync</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAddApiForm((prev) => !prev)}
+                className="inline-flex items-center justify-center gap-1 py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add New API</span>
+              </button>
             </div>
           </div>
-        ) : (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-purple-50 to-pink-50 border border-purple-200 p-4">
-            <div className="text-sm text-gray-800">
-              Generate your dedicated <strong>Wristband API Key</strong> to sync live heart rate, steps, sleep, and SOS alerts with Sakhi Fitness.
+        </div>
+
+        {/* Add New Custom API Form */}
+        {showAddApiForm && (
+          <div className="rounded-2xl bg-slate-50 border border-purple-200 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-bold text-slate-900">Add / Paste New API Connection</h4>
+              <button
+                type="button"
+                onClick={() => setShowAddApiForm(false)}
+                className="text-xs font-semibold text-gray-500 hover:text-gray-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                type="text"
+                value={newApiForm.label}
+                onChange={(e) => setNewApiForm({ ...newApiForm, label: e.target.value })}
+                placeholder="Name (e.g., ESP32 Band, Apple Relay)"
+                className="px-3 py-2 rounded-xl border border-gray-300 text-xs font-medium bg-white"
+              />
+              <input
+                type="url"
+                value={newApiForm.endpointUrl}
+                onChange={(e) => setNewApiForm({ ...newApiForm, endpointUrl: e.target.value })}
+                placeholder="Paste API URL (https://...)"
+                className="px-3 py-2 rounded-xl border border-gray-300 text-xs font-mono bg-white"
+              />
+              <input
+                type="text"
+                value={newApiForm.apiKey}
+                onChange={(e) => setNewApiForm({ ...newApiForm, apiKey: e.target.value })}
+                placeholder="Paste API Key (sk_band_...)"
+                className="px-3 py-2 rounded-xl border border-gray-300 text-xs font-mono bg-white"
+              />
             </div>
             <button
               type="button"
-              onClick={handleProvisionBandKey}
-              disabled={provisioningBand}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:opacity-95 text-white text-sm font-bold shadow-md shrink-0 cursor-pointer disabled:opacity-60"
+              onClick={handleAddCustomApi}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 text-white text-xs font-bold shadow-xs cursor-pointer"
             >
-              <KeyRound className="w-4 h-4" />
-              <span>{provisioningBand ? 'Generating...' : 'Generate Wristband API Key'}</span>
+              Save Custom API
             </button>
+          </div>
+        )}
+
+        {/* Saved Custom APIs List (Switch / Copy / Remove) */}
+        {customApis.length > 0 && (
+          <div className="space-y-2 pt-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              Saved APIs ({customApis.length})
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {customApis.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 border border-gray-200 px-3.5 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-gray-900 truncate">{item.label}</div>
+                    <div className="text-[11px] font-mono text-gray-600 truncate">{item.endpointUrl}</div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleActivateCustomApi(item)}
+                      className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Use
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyBand(`saved-${item.id}`, item.apiKey || item.endpointUrl)}
+                      className="p-1.5 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 cursor-pointer"
+                      title="Copy"
+                    >
+                      {copiedField === `saved-${item.id}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustomApi(item.id)}
+                      className="p-1.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-600 cursor-pointer"
+                      title="Remove API"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

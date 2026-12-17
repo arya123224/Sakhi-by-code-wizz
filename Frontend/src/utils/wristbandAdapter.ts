@@ -1,3 +1,18 @@
+export interface CustomWristbandEndpointOverrides {
+  telemetry?: string;
+  sos?: string;
+  ping?: string;
+  latest?: string;
+}
+
+export interface CustomApiConnection {
+  id: string;
+  label: string;
+  endpointUrl: string;
+  apiKey: string;
+  createdAt: string;
+}
+
 export interface WristbandSlotConfig {
   id: string;
   ownerKey: string;
@@ -15,6 +30,7 @@ export interface WristbandSlotConfig {
   syncMode: 'backend-synced' | 'local-ready';
   lastSeenAt?: string | null;
   createdAt: string;
+  customEndpoints?: CustomWristbandEndpointOverrides;
 }
 
 export interface WristbandTelemetryInput {
@@ -68,6 +84,7 @@ export interface WristbandSosEvent {
 export const WRISTBAND_SLOT_STORAGE_KEY = 'sakhi_wristband_slot';
 export const WRISTBAND_HISTORY_STORAGE_KEY = 'sakhi_wristband_telemetry';
 export const WRISTBAND_SOS_STORAGE_KEY = 'sakhi_wristband_sos_alert';
+export const WRISTBAND_CUSTOM_APIS_KEY = 'sakhi_wristband_custom_apis';
 
 function readEnvApiUrl(): string {
   try {
@@ -105,15 +122,18 @@ export function resolveWristbandApiBase(customBase?: string): string {
   return `${normalized}/api/wristband`;
 }
 
-export function buildWristbandEndpoints(apiBaseUrl?: string): WristbandEndpoints {
+export function buildWristbandEndpoints(
+  apiBaseUrl?: string,
+  overrides?: CustomWristbandEndpointOverrides
+): WristbandEndpoints {
   const baseUrl = resolveWristbandApiBase(apiBaseUrl);
   return {
     baseUrl,
     slot: `${baseUrl}/slot`,
-    ping: `${baseUrl}/ping`,
-    telemetry: `${baseUrl}/telemetry`,
-    sos: `${baseUrl}/sos`,
-    latest: `${baseUrl}/latest`,
+    ping: overrides?.ping?.trim() || `${baseUrl}/ping`,
+    telemetry: overrides?.telemetry?.trim() || `${baseUrl}/telemetry`,
+    sos: overrides?.sos?.trim() || `${baseUrl}/sos`,
+    latest: overrides?.latest?.trim() || `${baseUrl}/latest`,
     authHeader: 'X-Sakhi-Band-Key',
   };
 }
@@ -258,6 +278,61 @@ export function savePendingBandSos(event: WristbandSosEvent | null): void {
   }
 }
 
+export function loadCustomApis(): CustomApiConnection[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(WRISTBAND_CUSTOM_APIS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomApis(items: CustomApiConnection[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(WRISTBAND_CUSTOM_APIS_KEY, JSON.stringify(items));
+    window.dispatchEvent(new CustomEvent('sakhi-wristband-update'));
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+export function saveEditableWristbandConfig(params: {
+  ownerKey: string;
+  apiKey: string;
+  apiBaseUrl?: string;
+  deviceName?: string;
+  deviceId?: string;
+  customEndpoints?: CustomWristbandEndpointOverrides;
+}): WristbandSlotConfig {
+  const existing = loadSavedWristbandSlot();
+  const trimmedKey = params.apiKey.trim();
+  const nextSlot: WristbandSlotConfig = {
+    id: existing?.id || `slot_${Date.now()}`,
+    ownerKey: existing?.ownerKey || params.ownerKey,
+    deviceName: params.deviceName?.trim() || existing?.deviceName || 'Sakhi Custom Wristband',
+    deviceId: params.deviceId !== undefined ? params.deviceId.trim() || undefined : existing?.deviceId,
+    apiBaseUrl: params.apiBaseUrl !== undefined ? params.apiBaseUrl.trim() : existing?.apiBaseUrl || '',
+    apiKey: trimmedKey,
+    apiKeyPrefix: trimmedKey.length > 16 ? `${trimmedKey.slice(0, 16)}...` : trimmedKey,
+    autoSosEnabled: existing?.autoSosEnabled ?? true,
+    hrHighThreshold: existing?.hrHighThreshold ?? 145,
+    hrLowThreshold: existing?.hrLowThreshold ?? 45,
+    spo2LowThreshold: existing?.spo2LowThreshold ?? 92,
+    tempHighThreshold: existing?.tempHighThreshold ?? 38.2,
+    isActive: true,
+    syncMode: existing?.syncMode || 'local-ready',
+    lastSeenAt: existing?.lastSeenAt || null,
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    customEndpoints: params.customEndpoints !== undefined ? params.customEndpoints : existing?.customEndpoints,
+  };
+  saveWristbandSlot(nextSlot);
+  return nextSlot;
+}
+
 export async function provisionWristbandSlot(params: {
   ownerKey: string;
   deviceName: string;
@@ -339,7 +414,7 @@ export async function pushWristbandTelemetry(
   sosEscalated: boolean;
   deliveredTo: 'backend' | 'local';
 }> {
-  const endpoints = buildWristbandEndpoints(slot.apiBaseUrl);
+  const endpoints = buildWristbandEndpoints(slot.apiBaseUrl, slot.customEndpoints);
   const url = input.sosTriggered ? endpoints.sos : endpoints.telemetry;
   const evaluation = evaluateBandTelemetry(slot, input);
   const nowIso = input.recordedAt || new Date().toISOString();

@@ -32,6 +32,7 @@ model User {
   healthReports        HealthReport[]
   wearableConnections  WearableConnection[]
   wearableSummaries    WearableDailySummary[]
+  wristbandSlots       WristbandSlot[]
 
   @@index([createdAt])
 }
@@ -299,4 +300,55 @@ model GovernmentScheme {
 
   @@index([state, category])
   @@index([eligibilityGender, eligibilityBpl])
+}
+
+model WristbandSlot {
+  id                String               @id @default(cuid())
+  userId            String?
+  ownerKey          String
+  deviceName        String               @default("Sakhi Safety & Wellness Band")
+  deviceId          String?
+  apiKeyHash        String               @unique
+  apiKeyPrefix      String
+  autoSosEnabled    Boolean              @default(true)
+  hrHighThreshold   Int                  @default(145)
+  hrLowThreshold    Int                  @default(45)
+  spo2LowThreshold  Int                  @default(92)
+  tempHighThreshold Float                @default(38.2)
+  isActive          Boolean              @default(true)
+  lastSeenAt        DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  revokedAt         DateTime?
+  user              User?                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  telemetry         WristbandTelemetry[]
+
+  @@index([userId, isActive, revokedAt])
+  @@index([ownerKey, isActive, revokedAt])
+}
+
+model WristbandTelemetry {
+  id           String        @id @default(cuid())
+  slotId       String
+  heartRate    Int?
+  spo2         Int?
+  skinTemp     Float?
+  steps        Int?
+  sleepMinutes Int?
+  hrv          Int?
+  stressLevel  Int?
+  battery      Int?
+  latitude     Float?
+  longitude    Float?
+  accuracy     Float?
+  sosTriggered Boolean       @default(false)
+  fallDetected Boolean       @default(false)
+  riskLevel    String        @default("normal")
+  alertsJson   String        @default("[]")
+  rawPayload   String?
+  recordedAt   DateTime      @default(now())
+  createdAt    DateTime      @default(now())
+  slot         WristbandSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+
+  @@index([slotId, recordedAt])
 }

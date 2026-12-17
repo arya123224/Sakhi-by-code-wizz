@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import {
   Phone, AlertTriangle, Heart, Shield, MapPin, Bell,
   Users, UserPlus, Edit, Trash2, Save, X, AlertCircle,
-  Navigation, MessageCircle, CheckCircle, Loader
+  Navigation, MessageCircle, CheckCircle, Loader, Watch
 } from 'lucide-react';
+import { loadPendingBandSos, savePendingBandSos } from '../../utils/wristbandAdapter';
 
 const SAKHI_SOS_CONTACTS_KEY = 'sakhi_emergency_contacts';
 
@@ -54,10 +55,14 @@ export const EmergencySosTab = () => {
   const [alertsSent, setAlertsSent] = useState(new Set());
   const [formData, setFormData] = useState({ name: '', relationship: '', phone: '', email: '' });
   const [formErrors, setFormErrors] = useState({});
+  const [bandSosEvent, setBandSosEvent] = useState(() => loadPendingBandSos());
 
   useEffect(() => {
     fetchContacts();
     loadUserName();
+    const syncBandSos = () => setBandSosEvent(loadPendingBandSos());
+    window.addEventListener('sakhi-wristband-sos', syncBandSos);
+    return () => window.removeEventListener('sakhi-wristband-sos', syncBandSos);
   }, []);
 
   const loadUserName = () => {
@@ -651,6 +656,45 @@ export const EmergencySosTab = () => {
         </div>
         <p className="text-gray-600">Your safety network is ready • Help is just one tap away</p>
       </div>
+
+      {bandSosEvent && (
+        <div className="rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 text-white p-5 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Watch className="w-7 h-7 shrink-0 animate-bounce" />
+            <div>
+              <h3 className="font-bold text-lg">Wristband Hardware SOS Received ({bandSosEvent.deviceName})</h3>
+              <p className="text-sm text-white/90">
+                {bandSosEvent.reason}
+                {bandSosEvent.heartRate ? ` • HR ${bandSosEvent.heartRate} bpm` : ''}
+                {bandSosEvent.spo2 ? ` • SpO₂ ${bandSosEvent.spo2}%` : ''}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                savePendingBandSos(null);
+                setBandSosEvent(null);
+                if (contacts.length > 0) void confirmSOSActivation();
+              }}
+              className="px-4 py-2 rounded-xl bg-white text-red-700 font-bold text-sm hover:bg-rose-50 cursor-pointer"
+            >
+              Dispatch Contacts Now
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                savePendingBandSos(null);
+                setBandSosEvent(null);
+              }}
+              className="px-3 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-semibold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       <button onClick={handleSOSActivation} disabled={contacts.length === 0} className={`w-full rounded-3xl p-8 font-bold text-white text-2xl transition-all ${contacts.length === 0 ? 'bg-gray-300 cursor-not-allowed' : 'bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 hover:scale-105 shadow-2xl animate-pulse'}`} style={{ backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)', }}>
         <div className="flex items-center justify-center gap-4">

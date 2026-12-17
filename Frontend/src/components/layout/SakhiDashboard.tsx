@@ -12,11 +12,12 @@ import { WelfareSchemesTab } from '../tabs/WelfareSchemesTab';
 import { LawBookTab } from '../tabs/LawBookTab';
 import { ResourceHubTab } from '../tabs/ResourceHubTab';
 import { ProfileTab } from '../tabs/ProfileTab';
+import { WristbandTab } from '../tabs/WristbandTab';
 import { useTheme } from '../../context/ThemeContext';
 import { ThemeSelector } from './ThemeSelector';
 import type { SakhiUser } from '../../utils/authLogic';
 
-type TabId = 'period' | 'sos' | 'resources' | 'law' | 'welfare' | 'therapist' | 'fitness' | 'planner' | 'profile';
+type TabId = 'period' | 'sos' | 'wristband' | 'resources' | 'law' | 'welfare' | 'therapist' | 'fitness' | 'planner' | 'profile';
 
 interface SakhiDashboardProps {
   user?: SakhiUser | null;
@@ -34,6 +35,7 @@ export function SakhiDashboard({ user, onSignOut, onOpenAuth, onOpenChatbot }: S
   const tabs = [
     { id: 'period' as TabId, text: 'Period' },
     { id: 'sos' as TabId, text: 'SOS' },
+    { id: 'wristband' as TabId, text: 'Wristband' },
     { id: 'resources' as TabId, text: 'Resources' },
     { id: 'law' as TabId, text: 'Law Book' },
     { id: 'welfare' as TabId, text: 'Welfare' },
@@ -49,6 +51,8 @@ export function SakhiDashboard({ user, onSignOut, onOpenAuth, onOpenChatbot }: S
         return <PeriodTrackerTab />;
       case 'sos':
         return <EmergencySosTab />;
+      case 'wristband':
+        return <WristbandTab user={user} onNavigateTab={(tab) => setActiveTab(tab)} />;
       case 'resources':
         return <ResourceHubTab />;
       case 'law':
@@ -62,7 +66,7 @@ export function SakhiDashboard({ user, onSignOut, onOpenAuth, onOpenChatbot }: S
       case 'planner':
         return <DayPlannerTab />;
       case 'profile':
-        return <ProfileTab user={user} onSignOut={onSignOut} />;
+        return <ProfileTab user={user} onSignOut={onSignOut} onOpenWristband={() => setActiveTab('wristband')} />;
       default:
         return <PeriodTrackerTab />;
     }

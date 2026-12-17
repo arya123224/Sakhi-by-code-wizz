@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { 
   User, Mail, Phone, HeartHandshake, Droplet, 
-  Calendar, ShieldCheck, LogOut, Save, Check, Sparkles, AlertCircle, Lock
+  Calendar, ShieldCheck, LogOut, Save, Check, Sparkles, AlertCircle, Lock, Watch
 } from 'lucide-react';
 import { getActiveSession, signOut, type SakhiUser } from '../../utils/authLogic';
+import { loadSavedWristbandSlot } from '../../utils/wristbandAdapter';
 
 const AVATARS = ['🌸', '👑', '🎀', '🦋', '🍓', '💖', '✨', '🪷', '🌙', '🌷'];
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-', 'Unknown'];
@@ -11,9 +12,11 @@ const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-', 'Unknown
 interface ProfileTabProps {
   user?: SakhiUser | null;
   onSignOut?: () => void;
+  onOpenWristband?: () => void;
 }
 
-export const ProfileTab: React.FC<ProfileTabProps> = ({ user: propUser, onSignOut }) => {
+export const ProfileTab: React.FC<ProfileTabProps> = ({ user: propUser, onSignOut, onOpenWristband }) => {
+  const savedBandSlot = loadSavedWristbandSlot();
   const activeSession = getActiveSession();
   const effectiveUser = propUser || activeSession;
 
@@ -334,6 +337,33 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({ user: propUser, onSignOu
             <span className="px-3 py-1 bg-emerald-200/80 text-emerald-900 rounded-full text-xs font-extrabold uppercase tracking-wider">
               Protected
             </span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-purple-50/70 border border-purple-200/80">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-purple-600 text-white shadow-sm">
+                <Watch className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-purple-950">
+                  {savedBandSlot ? `Wristband Connected: ${savedBandSlot.deviceName}` : 'Sakhi Wristband API Slot'}
+                </p>
+                <p className="text-xs text-purple-800">
+                  {savedBandSlot
+                    ? `Active Key: ${savedBandSlot.apiKeyPrefix} • Auto-SOS ${savedBandSlot.autoSosEnabled ? 'Enabled' : 'Disabled'}`
+                    : 'Pair your smart wristband via dedicated REST API key or Web Bluetooth.'}
+                </p>
+              </div>
+            </div>
+            {onOpenWristband && (
+              <button
+                type="button"
+                onClick={onOpenWristband}
+                className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer transition-colors"
+              >
+                {savedBandSlot ? 'Manage Band Slot' : 'Connect Wristband →'}
+              </button>
+            )}
           </div>
         </div>
 

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Heart, MessageCircle, Sparkles, Moon, Sun, Coffee, Smile, Send, RotateCcw } from 'lucide-react';
+import { Heart, MessageCircle, Sparkles, Moon, Sun, Coffee, Smile, Send, RotateCcw, Watch } from 'lucide-react';
+import { formatWristbandContextForMaya, loadSavedWristbandSlot, loadWristbandHistory } from '../../utils/wristbandAdapter';
+import { getActiveSession } from '../../utils/authLogic';
 
 const SAKHI_MAYA_CHAT_KEY = 'sakhi_dr_maya_chat_history';
 
@@ -115,13 +117,16 @@ export const TherapistTab = () => {
         role: m.type === 'user' ? 'user' : 'assistant',
         content: m.text
       }));
+      const bandContext = formatWristbandContextForMaya();
+      const activeUser = getActiveSession();
 
       const response = await fetch('/api/chatbot/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: userText,
+          message: bandContext ? `${userText}\n\n${bandContext}` : userText,
           personaPref: 'maya',
+          userId: activeUser?.id || activeUser?.email || undefined,
           history: historyPayload.slice(-8)
         })
       });
@@ -158,7 +163,7 @@ export const TherapistTab = () => {
               messages: [
                 {
                   role: 'system',
-                  content: "You are Dr. Maya, a warm, attentive, and highly trained female clinical wellness doctor for women. You evaluate symptoms with clinical accuracy, empathy, practical home protocols, and clear red flags. Respond concisely, warmly, and medically accurately."
+                  content: "You are Dr. Maya, a warm, attentive, and highly trained female clinical wellness doctor for women. You evaluate symptoms with clinical accuracy, empathy, practical home protocols, and clear red flags. Respond concisely, warmly, and medically accurately." + (formatWristbandContextForMaya() ? `\n\n${formatWristbandContextForMaya()}` : '')
                 },
                 ...historyPayload.slice(-6),
                 { role: 'user', content: userText }
@@ -254,9 +259,15 @@ export const TherapistTab = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white/70 backdrop-blur-md p-5 rounded-3xl border border-purple-100 shadow-sm">
         <div className="space-y-1 text-center sm:text-left">
-          <div className="flex items-center justify-center sm:justify-start gap-2 text-purple-600">
+          <div className="flex items-center justify-center sm:justify-start gap-2 text-purple-600 flex-wrap">
             <Heart className="w-6 h-6 text-pink-500" />
             <h2 className="text-2xl font-bold">Dr. Maya AI - Clinical Wellness Doctor</h2>
+            {loadSavedWristbandSlot() && loadWristbandHistory()[0] && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200">
+                <Watch className="w-3.5 h-3.5" />
+                <span>Band HR {loadWristbandHistory()[0].heartRate ?? '--'} bpm</span>
+              </span>
+            )}
           </div>
           <p className="text-gray-600 text-sm">Evidence-based clinical triage, symptom diagnostics & hormonal support</p>
         </div>

@@ -10,3 +10,4 @@ export * from './tabs/PeriodTrackerTab';
 export * from './tabs/ResourceHubTab';
 export * from './tabs/TherapistTab';
 export * from './tabs/WelfareSchemesTab';
+export * from './tabs/WristbandTab';

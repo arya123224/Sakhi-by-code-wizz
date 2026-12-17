@@ -38,6 +38,7 @@ app.use(cors({
     callback(null, isAllowedOrigin(origin));
   },
   credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Sakhi-Band-Key'],
 }));
 app.use(express.json({ limit: '256kb' }));
 app.use(cookieParser());

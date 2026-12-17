@@ -10,6 +10,7 @@ import assistantRoutes from '../modules/assistant/assistant.routes.js';
 import healthRoutes from '../modules/health/health.routes.js';
 import chatbotRoutes from '../modules/chatbot/chatbot.routes.js';
 import welfareRoutes from '../modules/welfare/welfare.routes.js';
+import wristbandRoutes from '../modules/wristband/wristband.routes.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -23,6 +24,7 @@ router.use('/welfare', welfareRoutes); // Public / guest access to browse welfar
 router.use('/sos', requireAuth, sosRoutes);
 router.use('/privacy', requireAuth, privacyRoutes);
 router.use('/health', requireAuth, healthRoutes);
+router.use('/wristband', wristbandRoutes); // Dedicated wristband hardware & dashboard API slot
 router.use('/chatbot', chatbotRoutes); // Chatbot with guest access
 router.use('/', requireAuth, assistantRoutes);
 

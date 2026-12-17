@@ -151,6 +151,10 @@ export function parseWearableFitnessPayload(payload: any): {
     payload?.latest,
     payload?.reading,
     payload?.summary,
+    payload?.data?.fitness,
+    payload?.data?.metrics,
+    payload?.data?.latest,
+    payload?.data?.reading,
     Array.isArray(payload?.history) ? payload.history[0] : null,
   ].filter((obj) => obj && typeof obj === 'object');
 
